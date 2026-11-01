@@ -29,7 +29,8 @@ Read these before writing anything — they are short and they are the contract:
 2. **Read before you write.** `search_schema` → inspect fields → `query_graphql`. Never assume a field
    exists. Check the platform types you need exist in this repository (query them by `_guid`, see
    `data-model.md`). Look for resources the repository already has — a Config, a language model, a
-   theme, personas — and reuse them instead of creating new ones.
+   theme, personas — and reuse them instead of creating new ones. Gemini wanted and none there?
+   See *Gemini (Google) models* in `data-model.md`.
 3. **Choose your own `_guid`s** (UUIDs) for everything you create, and keep them in your notes, so a
    retry updates the same rows instead of duplicating them.
 4. **Write in dependency order**, one mutation each, previewing every one first:

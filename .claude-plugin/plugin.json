@@ -2,7 +2,7 @@
   "name": "leanscope-agent-kit",
   "displayName": "LeanScope Agent Kit",
   "description": "Model, run and extend LeanScope choreos — scripted conversations between AI personas and humans — from your coding agent, on your own LeanScope repository and your own LLM keys.",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "author": {
     "name": "LeanScope"
   },
@@ -49,6 +49,14 @@
       "required": false,
       "default": ""
     },
+    "google": {
+      "type": "string",
+      "title": "Google Gemini API key",
+      "description": "Optional. Sent to the agent server per session, never stored there. Leave empty if your choreos don't use it.",
+      "sensitive": true,
+      "required": false,
+      "default": ""
+    },
     "elevenlabs": {
       "type": "string",
       "title": "ElevenLabs API key",
@@ -89,6 +97,7 @@
         "X-LeanScope-Key-OpenAI": "${user_config.openai}",
         "X-LeanScope-Key-Anthropic": "${user_config.anthropic}",
         "X-LeanScope-Key-Mistral": "${user_config.mistral}",
+        "X-LeanScope-Key-Google": "${user_config.google}",
         "X-LeanScope-Key-ElevenLabs": "${user_config.elevenlabs}",
         "X-LeanScope-Key-TypeSafe": "${user_config.typesafe}"
       }

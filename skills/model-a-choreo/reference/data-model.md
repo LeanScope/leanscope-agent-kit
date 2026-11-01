@@ -27,6 +27,7 @@ If a type you need is missing, stop and tell the user: their repository needs it
 | 💬 Language Model | `1f484f64-5692-4af3-8b82-49ed91dd0036` | the model personas think with |
 | 🎙 Realtime Model | `87551594-f7f5-4e55-8ded-fc4a0deedacb` | live voice calls |
 | 📣 Speech Synthesis Model | `a2309ac1-0e06-493f-bb52-8d9c37b19407` | voices |
+| ✍️ Speech Recognition Model | `2d27d940-8a15-48fb-bbe0-47ff0a51bd45` | dictation |
 
 Prefer **attaching existing resources** (a language model, a Config, a theme the repository already
 has) over creating new ones.
@@ -143,6 +144,35 @@ Attach existing resources to the scenario (no predicate): a 💬 Language Model 
 a 🎨 Theme (overrides on the edge change single theme variables), a 🎙 Realtime Model on a step for a
 live call (override `maxCallMinutes` `3c20a820-c7ee-4a8e-a39a-005e0dfbaca6`, default 30). A persona's
 voice: relationship `persona → speech synthesis model` (or a voice resource).
+
+### Gemini (Google) models
+
+A model's vendor and model id sit on its `IS` edge to its type, as parameter overrides: vendor
+`4f4ce5db-5825-46fd-aee4-d330dc4a1b06`, key `2a7a3739-46c6-4421-81a3-fc758f784e8c`. A vendor named
+`Google`, `Gemini` or `Google Gemini` runs on the user's `LEANSCOPE_GOOGLE_API_KEY`.
+
+First look for a model the repository already has with vendor Google, and attach that. If there is
+none, create these resources. Use exactly these guids: every repository then has the same ones, and
+a second write corrects the first instead of adding a copy.
+
+| Model (`line`) | `_guid` | Type (`resourceRef`) | `IS` edge `_guid` | key |
+| --- | --- | --- | --- | --- |
+| Gemini 3.8 Flash | `82ab2405-73da-535a-9718-ae72e603ab09` | 💬 Language Model | `644a90f6-89d1-52a9-ada1-25c7b7bfc63c` | `gemini-3.8-flash` |
+| Gemini 3.5 Flash-Lite | `b5753e3c-907c-54fb-8f77-8c182efcf314` | 💬 Language Model | `381e7bf8-7150-55dc-87a9-89b2d584d801` | `gemini-3.5-flash-lite` |
+| Gemini 3.8 Flash-Lite TTS | `f74e8dac-1ee2-5880-9d58-3fe1ad1a11d1` | 📣 Speech Synthesis Model | `0744d9d2-aaa1-52eb-9e57-c537ee45f5c1` | `gemini-3.8-flash-lite-tts` |
+| Gemini 3.5 Transcribe | `551236be-b79e-50d2-a849-aa6cffe6d514` | ✍️ Speech Recognition Model | `68cefc24-fe1a-5d94-96ab-75d3bf534e87` | `gemini-3.5-transcribe` |
+
+Each model is an equipment with only `_guid` and `line`, plus one relationship: `ownerRef` = the
+model, `resourceRef` = its type's guid (table above), `predicate: "IS"`, `parameterOverrides`
+vendor = `Google` and key = the model id. Write the overrides complete: keep any overrides already
+on an existing edge. Create only the models the choreo needs. Before writing, check that the
+🤖 AI Model type `2df64634-6fef-43b9-addc-9d0780fef28a` and the model's type exist in the
+repository. If one is missing, stop and tell the user: the kit doesn't create types.
+
+Then attach the model like any other: a 💬 Language Model to the scenario or persona, the TTS model
+to a persona as its voice. The voice goes on that persona edge as `voiceId`
+(`94896ee6-bf6c-46a1-b404-e872365ef034`) = a Gemini prebuilt voice name (`Kore`, `Puck`, …). Live
+voice calls (🎙 Realtime Model) are OpenAI only for now.
 
 ## Worker
 

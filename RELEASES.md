@@ -1,5 +1,17 @@
 # Release notes
 
+## 0.6.0 — 2026-10-31
+
+- **Google Gemini.** The kit can now send your own Google AI Studio key to the agent server, as
+  `LEANSCOPE_GOOGLE_API_KEY` (environment clients) or the new optional "Google Gemini API key" field
+  (Claude Code plugin). One key covers Gemini chat models, speech-to-text and Gemini voices.
+  `model-a-choreo` attaches a Gemini model your repository already has, or creates the standard
+  Gemini models (the same guids in every repository) when there is none. Live voice calls stay on
+  OpenAI.
+  - **To do:** to use it, set `LEANSCOPE_GOOGLE_API_KEY` and rerun the setup command for your
+    client (VS Code *Local* sessions: add `google` to `--keys`). Claude Code asks for it when you
+    update the plugin.
+
 ## 0.5.1 — 2026-10-30
 
 - **Loops are authored on the need.** `model-a-choreo` now builds a loop with the need's

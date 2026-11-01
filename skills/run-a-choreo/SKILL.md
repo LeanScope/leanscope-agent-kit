@@ -17,7 +17,9 @@ the `leanscope-agents` MCP server — as the user, on the user's own LLM keys.
    `leanscope-graphql` server: query the repository's scenarios and let the user pick by name.
 3. **Never** ask for, accept or pass an API key in chat or in a tool argument. Keys travel from the
    user's environment through the MCP configuration (`X-LeanScope-Key-<vendor>` headers).
-   `session_start` reports which vendors' keys arrived (`keysSent`) — names only.
+   `session_start` reports which vendors' keys arrived (`keysSent`) — names only. A choreo with a
+   Gemini model needs `google` there; without it the session falls back to another model. Then
+   the user sets `LEANSCOPE_GOOGLE_API_KEY` and reruns the setup for their client.
 
 ## The loop
 

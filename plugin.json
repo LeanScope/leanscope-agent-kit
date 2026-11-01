@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "leanscope-agent-kit",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "description": "LeanScope Agent Kit: model, run and extend LeanScope choreos from your coding agent, on your own repository and LLM keys. Ask your agent to set up LeanScope in your project to connect the MCP servers.",
   "author": { "name": "LeanScope", "url": "https://github.com/leanscope" },
   "homepage": "https://github.com/leanscope/leanscope-agent-kit",

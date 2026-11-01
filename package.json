@@ -1,6 +1,6 @@
 {
   "name": "leanscope-agent-kit",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "private": true,
   "description": "Connect your coding agent to LeanScope: `npx -y github:leanscope/leanscope-agent-kit --clients <client>` writes the MCP configuration. No dependencies.",
   "homepage": "https://github.com/leanscope/leanscope-agent-kit",

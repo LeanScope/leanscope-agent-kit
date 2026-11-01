@@ -36,6 +36,7 @@ export const SECRETS = [
   { id: 'openai', env: 'LEANSCOPE_OPENAI_API_KEY', label: 'OpenAI API key', help: 'Needed by most choreos and for voice calls. Leave empty if you have none yet.', required: false },
   { id: 'anthropic', env: 'LEANSCOPE_ANTHROPIC_API_KEY', label: 'Anthropic API key', help: 'Optional: leave empty if your choreos don\'t use it.', required: false },
   { id: 'mistral', env: 'LEANSCOPE_MISTRAL_API_KEY', label: 'Mistral API key', help: 'Optional: leave empty if your choreos don\'t use it.', required: false },
+  { id: 'google', env: 'LEANSCOPE_GOOGLE_API_KEY', label: 'Google Gemini API key', help: 'Optional: Gemini chat, speech and voices (a Google AI Studio key). Leave empty if your choreos don\'t use it.', required: false },
   { id: 'elevenlabs', env: 'LEANSCOPE_ELEVENLABS_API_KEY', label: 'ElevenLabs API key', help: 'Optional: leave empty if your choreos don\'t use it.', required: false },
   { id: 'typesafe', env: 'LEANSCOPE_TYPESAFE_API_KEY', label: 'TypeSafe API key', help: 'Optional: for 🎯 Decision Model steps. Leave empty if your choreos don\'t use them.', required: false },
 ];
@@ -58,6 +59,7 @@ export const SERVERS = [
       'X-LeanScope-Key-OpenAI': key('openai'),
       'X-LeanScope-Key-Anthropic': key('anthropic'),
       'X-LeanScope-Key-Mistral': key('mistral'),
+      'X-LeanScope-Key-Google': key('google'),
       'X-LeanScope-Key-ElevenLabs': key('elevenlabs'),
       'X-LeanScope-Key-TypeSafe': key('typesafe'),
     },
