@@ -1,5 +1,17 @@
 # Release notes
 
+## 0.7.0 — 2026-12-04
+
+- **Production.** The kit now connects to `https://mcp.leanscope.ai` instead of the dev host, and
+  the README links the production agent API docs. `--check` now also reports servers that are
+  registered at another host and tells you to rerun the setup.
+  - **To do:** rerun the setup command for your client
+    (`npx -y github:leanscope/leanscope-agent-kit --clients <client>`). Claude Code: update the
+    plugin (`/plugin update leanscope-agent-kit@leanscope`), then start a new session.
+- **The quickstart doesn't redo a working setup.** When the `leanscope-*` tools are already there
+  and LeanScope accepts the token, the quickstart only confirms your repository and moves on. It no
+  longer asks which client you use, runs `--check` or reruns the setup in every fresh session.
+
 ## 0.6.0 — 2026-10-31
 
 - **Google Gemini.** The kit can now send your own Google AI Studio key to the agent server, as

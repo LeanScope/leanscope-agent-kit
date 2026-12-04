@@ -2,7 +2,7 @@
   "name": "leanscope-agent-kit",
   "displayName": "LeanScope Agent Kit",
   "description": "Model, run and extend LeanScope choreos — scripted conversations between AI personas and humans — from your coding agent, on your own LeanScope repository and your own LLM keys.",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "author": {
     "name": "LeanScope"
   },
@@ -77,21 +77,21 @@
   "mcpServers": {
     "leanscope-admin": {
       "type": "http",
-      "url": "https://dev.mcp.leanscope.ai/mcp/admin",
+      "url": "https://mcp.leanscope.ai/mcp/admin",
       "headers": {
         "Authorization": "Bearer ${user_config.token}"
       }
     },
     "leanscope-graphql": {
       "type": "http",
-      "url": "https://dev.mcp.leanscope.ai/mcp/graphql-v2",
+      "url": "https://mcp.leanscope.ai/mcp/graphql-v2",
       "headers": {
         "Authorization": "Bearer ${user_config.token}"
       }
     },
     "leanscope-agents": {
       "type": "http",
-      "url": "https://dev.mcp.leanscope.ai/mcp/agents",
+      "url": "https://mcp.leanscope.ai/mcp/agents",
       "headers": {
         "Authorization": "Bearer ${user_config.token}",
         "X-LeanScope-Key-OpenAI": "${user_config.openai}",

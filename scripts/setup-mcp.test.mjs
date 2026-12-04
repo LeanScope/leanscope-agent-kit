@@ -527,6 +527,21 @@ test('--check: a tool error "did not accept" counts as rejected; no connection i
   }
 });
 
+test('--check: servers registered at another host (the old dev host) → rerun the setup', async () => {
+  const { dir } = run(['--clients', 'cursor']);
+  const file = join(dir, '.cursor', 'mcp.json');
+  const other = HOST.replace('https://', 'https://other.'); // e.g. the old dev host
+  writeFileSync(file, readFileSync(file, 'utf8').replaceAll(HOST, other));
+  const { out, status } = await runCheck(['--clients', 'cursor', '--probe-url', 'http://127.0.0.1:9/mcp/admin'], { dir });
+  assert.equal(status, 1);
+  assert.ok(out.includes(`but at ${other} instead of ${HOST}`), out);
+  assert.match(out, /run the setup again/);
+
+  run(['--clients', 'cursor'], { dir });
+  const fixed = await runCheck(['--clients', 'cursor', '--probe-url', 'http://127.0.0.1:9/mcp/admin'], { dir });
+  assert.doesNotMatch(fixed.out, /instead of/);
+});
+
 test('--check needs exactly one client', () => {
   const result = runAll(['--check', '--clients', 'vscode,cursor']);
   assert.equal(result.status, 1);
@@ -571,6 +586,10 @@ test('the quickstart asks for the client first, never for the repository id, and
   assert.match(skill, /Ask this once per conversation/);
   assert.match(skill, /\*\*don't ask again\*\*/);
   assert.doesNotMatch(skill, /every time/);
+  // …but only when the tools are missing or failing: a working setup is never redone.
+  assert.ok(skill.indexOf('## Already connected? Skip the setup') < skill.indexOf('## 0. Which client'));
+  assert.match(skill, /An existing, working configuration is\s+never a reason to set up again/);
+  assert.match(agents, /If the `leanscope-\*` tools already work[^]*Only when they are missing or failing,\s+first ask which client/);
   // Secrets stay out of the chat: no reading profiles, no opening them in VS Code.
   assert.match(skill, /Never read a file that may hold a secret/);
   assert.doesNotMatch(skill, /`code ~\/\.(zshrc|bashrc)`/);

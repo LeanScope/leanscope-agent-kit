@@ -8,7 +8,7 @@ user mentions LeanScope, choreos or this kit, or when a `leanscope-*` MCP tool i
 
 | Skill | When |
 | --- | --- |
-| `skills/leanscope-quickstart` | first contact; connection problems |
+| `skills/leanscope-quickstart` | first contact (confirms the connection, sets up only what's missing); connection problems |
 | `skills/model-a-choreo` | create or change a choreo |
 | `skills/run-a-choreo` | run, test or debug a choreo |
 | `skills/write-a-worker` | let a step call the user's code |
@@ -22,7 +22,9 @@ Rules that always apply:
   (`.env.example` lists the exact names; never invent others) through the MCP configuration.
 - Never read a file that may hold one (`~/.zshrc`, `~/.bashrc`, `.env`, …), and never tell the user
   to open such a file in VS Code: an open file goes to the chat as context. `--check` looks for you.
-- First ask which client and session the kit is for (quickstart step 0, a single choice; VS Code
+- If the `leanscope-*` tools already work (`get_credential_permissions` returns a repository), set
+  nothing up: no client question, no `--check`, no setup. Only when they are missing or failing,
+  first ask which client and session the kit is for (quickstart step 0, a single choice; VS Code
   *Local* and *Copilot* sessions read different files) and set up only that one, with the setup
   script. Never add a workspace-root `.mcp.json` for the `leanscope-*` servers, and never leave an
   empty one behind (`--clean-root` tidies it).

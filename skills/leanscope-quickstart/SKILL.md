@@ -1,6 +1,6 @@
 ---
 name: leanscope-quickstart
-description: Use first whenever the user mentions LeanScope, choreos, personas talking to humans, or this agent kit — or when a leanscope MCP tool is missing or failing. Asks which client the kit is for, checks the connection, explains the pieces, and routes to model-a-choreo, run-a-choreo or write-a-worker.
+description: Use first whenever the user mentions LeanScope, choreos, personas talking to humans, or this agent kit — or when a leanscope MCP tool is missing or failing. If the leanscope tools already work, it only confirms the repository and routes on, with no setup. Otherwise it asks which client the kit is for, checks the connection, and fixes it. Routes to model-a-choreo, run-a-choreo or write-a-worker.
 ---
 
 # LeanScope quickstart
@@ -33,9 +33,20 @@ Three rules for the whole skill:
   Terminal, a markdown link to a config file without secrets), never "go and look in directory X".
 - **Never ask for the repository id.** The token decides the repository (step 3).
 
+## Already connected? Skip the setup
+
+Most sessions start with the kit already set up. **Check that first, before step 0.** If the
+`leanscope-*` tools are in your tool list, call `get_credential_permissions` (`leanscope-admin`).
+If it returns `repositoryIds`, the kit works: say so in one line ("LeanScope is connected,
+repository …") and go straight to step 3 and step 4. Don't ask the client question, don't run
+`--check` or the setup, and don't touch any config file. An existing, working configuration is
+never a reason to set up again.
+
+Only when the tools are missing, or that call fails, continue with step 0.
+
 ## 0. Which client and session are you in?
 
-**Ask this once per conversation, before anything else**: one question, a single choice, with what
+**Ask this once per conversation, before any check or setup step below**: one question, a single choice, with what
 you detected marked as *(suggested)*. Once the user has answered, or has named their client, that
 is the answer for the rest of the conversation: **don't ask again**, also not when you read this
 skill again or the user says "check again" or "I restarted". Use the client's choice dialog where
@@ -242,7 +253,7 @@ over to the matching skill above.
 
 ## Verify
 
-Before handing over: you asked which client (step 0); admin accepted the token and gave you the
+Before handing over: you asked which client (step 0), unless the tools already worked; admin accepted the token and gave you the
 repository id (or the user named it); `search_schema` returns entries; the user knows the state of
 each server you checked (and the cause for any that failed); and they know which choreo (scenario
 `_guid`) you are working on. No empty or leftover config file is left behind.

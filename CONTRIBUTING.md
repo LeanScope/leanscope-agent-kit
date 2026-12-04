@@ -26,8 +26,9 @@ kit, start with the [README](README.md).
   changed behaviour. The maintainer changes the first number. The RELEASES.md heading uses the
   same version.
 - **Servers and host.** The MCP host, the servers and their secrets live in one place,
-  `scripts/setup-mcp/catalog.mjs`. Dev or prod is one constant there, `STAGE`; no other file
-  decides it. After changing the catalog, regenerate the Claude Code plugin manifest with
+  `scripts/setup-mcp/catalog.mjs`. Dev or prod is one constant there, `STAGE` (`''` is prod,
+  `'dev.'` is dev); no other file decides it. After changing the catalog, regenerate the Claude
+  Code plugin manifest with
   `node scripts/setup-mcp.mjs --clients claude-plugin` (don't edit its `userConfig` or
   `mcpServers` by hand), then run the tests: they fail on any LeanScope service URL in the kit
   whose stage differs from `STAGE`, and name the file.

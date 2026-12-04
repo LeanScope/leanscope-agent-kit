@@ -2,12 +2,12 @@
 // which secret each header carries. Every client writer renders this catalog in its own syntax.
 
 /**
- * THE dev/prod switch, and the only one in the kit. There is no production stage yet, so it is
- * `dev.`; once production serves every channel, set it to `''`, then run
+ * THE dev/prod switch, and the only one in the kit. `''` is production; `'dev.'` points the kit at
+ * the dev host for testing. After changing it, run
  * `node scripts/setup-mcp.mjs --clients claude-plugin` and `npm test` (the tests name any other
  * file that still points at the old stage).
  */
-export const STAGE = 'dev.';
+export const STAGE = '';
 
 /** The MCP host. */
 export const MCP_HOST = `https://${STAGE}mcp.leanscope.ai`;

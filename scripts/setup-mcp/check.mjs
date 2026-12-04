@@ -1,6 +1,6 @@
 // `--check`: a read-only diagnosis for one client, so the agent can report what is wrong instead of
 // sending the user off to look at files. It writes nothing and never prints a secret's value:
-//   1. the client's config file, and which leanscope-* servers it registers;
+//   1. the client's config file, which leanscope-* servers it registers, and at which host;
 //   2. per secret: set in this shell's environment? exported in a shell profile? (names only);
 //   3. a live probe: `get_credential_permissions` on leanscope-admin with the token from this
 //      environment, or else from the shell profile (read by an interactive shell, held in memory,
@@ -10,7 +10,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { MARKETPLACE, PLUGIN, SERVERS, secret, url } from './catalog.mjs';
+import { MARKETPLACE, MCP_HOST, PLUGIN, SERVERS, secret, url } from './catalog.mjs';
 import { leanscopeEntries } from './inspect.mjs';
 
 const TOKEN = secret('token');
@@ -55,7 +55,13 @@ export async function check(context, client, options, deps = {}) {
       next.push(`run the setup: node ${setup} --clients claude-code`);
     }
   } else if (allThree) {
-    say('✓', `${client.name}: ${file} registers ${registered.join(', ')}.`);
+    const stale = staleHosts(text);
+    if (stale.length === 0) say('✓', `${client.name}: ${file} registers ${registered.join(', ')}.`);
+    else {
+      ok = false;
+      say('✗', `${client.name}: ${file} registers ${registered.join(', ')}, but at ${stale.join(', ')} instead of ${MCP_HOST}.`);
+      next.push(`run the setup again, it points the servers at ${MCP_HOST}: node ${setup} --clients ${client.id}`);
+    }
   } else {
     ok = false;
     const missing = SERVERS.map((s) => s.name).filter((n) => !registered.includes(n));
@@ -144,6 +150,12 @@ export async function check(context, client, options, deps = {}) {
   }
   if (next.length > 0) lines.push('', 'Next:', ...next.map((n, i) => `  ${i + 1}. ${n}`));
   return { ok, lines: lines.map((l) => l.replaceAll('<project>', context.project)) };
+}
+
+/** The LeanScope MCP hosts in a client's file other than the catalog's (e.g. the old dev host). */
+function staleHosts(text) {
+  const hosts = [...text.matchAll(/https:\/\/[a-z0-9.-]*\.leanscope\.ai(?=\/mcp\/)/g)].map((m) => m[0]);
+  return [...new Set(hosts)].filter((h) => h !== MCP_HOST);
 }
 
 /** The leanscope-* servers (or, for Claude Code, the enabled plugin) a client's file registers. */

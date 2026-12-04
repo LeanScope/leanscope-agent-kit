@@ -155,7 +155,8 @@ or 0.3.1 with its root `mcp.json`): update it.
 
 ## 3. First steps
 
-Ask your agent: *"Set up LeanScope in this project."* — the quickstart skill first asks which
+Ask your agent: *"Set up LeanScope in this project."* If the servers already work, the quickstart
+skill just confirms your repository and moves on. Otherwise it first asks which
 client you use (VS Code Local or Copilot session, Claude Code, Copilot CLI, Codex, Cursor), checks
 each server, connects the missing ones and tells you what it changed. It finds your repository from
 the token; it never asks for its id.
@@ -185,7 +186,7 @@ your coding agent ──MCP──▶ leanscope-admin    ──▶ which reposito
                                                         └──HTTP──▶ your worker  (optional)
 ```
 
-The agent server's REST API is documented at `https://dev.api.agents.leanscope.ai/api/v1/docs`.
+The agent server's REST API is documented at `https://api.agents.leanscope.ai/api/v1/docs`.
 
 ## Example
 
