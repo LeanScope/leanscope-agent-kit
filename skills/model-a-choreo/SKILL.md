@@ -9,8 +9,10 @@ A choreo is data in the user's LeanScope repository: a **Scenario** with **Scena
 **Personas** who speak, and **resources** (questions, configuration, theme, workers, queries) attached by
 **ResourceRelationships**. You write it with the `leanscope-graphql` MCP server; the hosted agent
 server runs it (skill `run-a-choreo`). Pass the repository id as `repositoryId` to every
-`leanscope-graphql` tool: the one the user named, otherwise the one `leanscope-quickstart` step 3
-found.
+`leanscope-graphql` tool: the one the user named, otherwise the one in the project's
+`## LeanScope` note, otherwise the one `get_credential_permissions` returns. A project server
+(`leanscope-mcp-<project>`) bound to a repository has the same tools without a `repositoryId`
+parameter: leave it out there.
 
 Read these before writing anything — they are short and they are the contract:
 
@@ -21,8 +23,12 @@ Read these before writing anything — they are short and they are the contract:
 
 ## Process
 
-0. **Connected first.** If you can't call `search_schema` (`leanscope-graphql`), stop: don't ask
-   about the goal yet. Follow `leanscope-quickstart` to get connected, then come back.
+0. **Connected first.** Use the project's LeanScope server: the one its `AGENTS.md` names under
+   `## LeanScope` (`leanscope-mcp-<project>`), otherwise the `leanscope-*` servers. Call
+   `get_credential_permissions` once. It returns `repositoryIds` → go on with the task, no setup
+   talk. Tools missing, or the token rejected → stop, don't ask about the goal yet, and follow
+   `leanscope-quickstart` to get connected. A repository other than the project's note expects →
+   report a project/token mismatch and stop (no setup, no queries).
 1. **Understand the goal.** What should the conversation achieve, with whom, which persona leads,
    what must the human answer, what happens at the end. Sketch the steps as a short list and confirm
    it with the user before writing.

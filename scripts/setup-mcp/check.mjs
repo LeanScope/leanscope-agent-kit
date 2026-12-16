@@ -10,11 +10,9 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { MARKETPLACE, MCP_HOST, PLUGIN, SERVERS, secret, url } from './catalog.mjs';
+import { MARKETPLACE, MCP_HOST, PLUGIN, secret, serversFor, url } from './catalog.mjs';
 import { leanscopeEntries } from './inspect.mjs';
 
-const TOKEN = secret('token');
-const ADMIN = SERVERS.find((s) => s.name === 'leanscope-admin');
 const PROFILES = ['.zshenv', '.zshrc', '.zprofile', '.bashrc', '.bash_profile', '.profile'];
 
 /** Which clients read the secrets from the environment, and how each reloads after a change. */
@@ -26,27 +24,54 @@ const RELOAD = {
   cursor: 'quit Cursor, then start it from a new terminal with `cursor <project>`',
 };
 
+/** On Windows, user variables reach every app started after they were set: no terminal needed. */
+const RELOAD_WINDOWS = {
+  'copilot-cli':
+    'quit VS Code completely (File → Exit, every window), start it again (the Start menu is fine) and open a new Copilot session (Copilot CLI: open a new terminal and start `copilot`)',
+  vscode: 'quit VS Code completely (File → Exit, every window) and start it again',
+  codex: 'quit Codex and start it again',
+  cursor: 'quit Cursor completely and start it again',
+};
+
 /**
- * Run the diagnosis. Returns { ok, lines }. `deps` exists for tests: `env`, `fetch`, `probeUrl`.
+ * The PowerShell line that stores `name` as a Windows *user* variable from a masked prompt: the
+ * value never appears on a command line or in the history (unlike `setx`).
+ */
+export const windowsSetCommand = (name) =>
+  `$t = Read-Host -AsSecureString '${name}'; [Environment]::SetEnvironmentVariable('${name}', [Net.NetworkCredential]::new('', $t).Password, 'User')`;
+
+/**
+ * Run the diagnosis. Returns { ok, lines }. `deps` exists for tests: `env`, `fetch`, `probeUrl`,
+ * `platform`, `profileValue`, `userEnv` (Windows: the user variable's value, or '').
  */
 export async function check(context, client, options, deps = {}) {
   const env = deps.env ?? process.env;
   const doFetch = deps.fetch ?? globalThis.fetch;
+  const windows = (deps.platform ?? process.platform) === 'win32';
+  const userEnv = deps.userEnv ?? windowsUserValue;
+  const reload = (id) =>
+    (windows ? RELOAD_WINDOWS : RELOAD)[id] ?? (windows ? 'restart the client' : 'restart the client from a new terminal');
   const lines = [];
   const next = [];
   let ok = true;
   const say = (mark, text) => lines.push(`${mark} ${text}`);
   const setup = join(context.kit, 'scripts', 'setup-mcp.mjs');
+  const project = options.name ? ` --name ${options.name}` : '';
+
+  const TOKEN = secret('token', options);
+  const servers = serversFor(options);
+  // The server that answers `get_credential_permissions`: admin, or the project's root server.
+  const probed = servers.find((s) => s.name === 'leanscope-admin') ?? servers[0];
 
   // 1. The config file.
   const file = client.target(context);
   const text = existsSync(file) ? readFileSync(file, 'utf8') : undefined;
-  const registered = registeredServers(client.id, text);
-  const allThree = SERVERS.every((s) => registered.includes(s.name));
+  const registered = registeredServers(client.id, text, servers);
+  const allThere = servers.every((s) => registered.includes(s.name));
   if (text === undefined) {
     ok = false;
     say('✗', `${client.name}: ${file} doesn't exist yet.`);
-    next.push(`run the setup: node ${setup} --clients ${client.id}`);
+    next.push(`run the setup: node ${setup} --clients ${client.id}${project}`);
   } else if (client.id === 'claude-code') {
     if (registered.length > 0) say('✓', `Claude Code: ${file} enables the ${PLUGIN}@${MARKETPLACE} plugin (it brings the servers).`);
     else {
@@ -54,33 +79,46 @@ export async function check(context, client, options, deps = {}) {
       say('✗', `Claude Code: ${file} doesn't enable the ${PLUGIN}@${MARKETPLACE} plugin.`);
       next.push(`run the setup: node ${setup} --clients claude-code`);
     }
-  } else if (allThree) {
+  } else if (allThere) {
     const stale = staleHosts(text);
     if (stale.length === 0) say('✓', `${client.name}: ${file} registers ${registered.join(', ')}.`);
     else {
       ok = false;
       say('✗', `${client.name}: ${file} registers ${registered.join(', ')}, but at ${stale.join(', ')} instead of ${MCP_HOST}.`);
-      next.push(`run the setup again, it points the servers at ${MCP_HOST}: node ${setup} --clients ${client.id}`);
+      next.push(`run the setup again, it points the servers at ${MCP_HOST}: node ${setup} --clients ${client.id}${project}`);
     }
   } else {
     ok = false;
-    const missing = SERVERS.map((s) => s.name).filter((n) => !registered.includes(n));
+    const missing = servers.map((s) => s.name).filter((n) => !registered.includes(n));
     say('✗', `${client.name}: ${file} lacks ${missing.join(', ')}.`);
-    next.push(`run the setup: node ${setup} --clients ${client.id}`);
+    next.push(`run the setup: node ${setup} --clients ${client.id}${project}`);
   }
+  // The repository a project server is bound to: the one named now, else the one in its URL.
+  const bound = options.name ? options.repositoryId ?? boundRepository(text, probed.name) : undefined;
 
-  // 2. The secrets. Only clients that read the environment depend on them.
+  // 2. The secrets. Only clients that read the environment depend on them. Where they are kept:
+  //    on Windows the user environment, elsewhere an `export` line in a shell profile.
   const readsEnv = client.envSecrets(options).length > 0;
   const profiles = PROFILES.map((name) => join(context.home, name)).filter((f) => existsSync(f));
-  const exportedIn = (name) => {
+  const storedIn = (name) => {
+    if (windows) return userEnv(name, env) ? ['your Windows user environment'] : [];
     const line = new RegExp(`^\\s*(export\\s+)?${name}=\\S`, 'm');
     return profiles.filter((f) => line.test(readFileSync(f, 'utf8')));
   };
   const profile = defaultProfile(context.home, env);
   const tokenSet = Boolean(env[TOKEN.env]?.trim());
-  const tokenExported = exportedIn(TOKEN.env);
+  const tokenStored = storedIn(TOKEN.env);
 
   const edit = (file) => editCommand(file, env);
+  /** How the user stores `name`, for this OS. */
+  const storeStep = (name, what) =>
+    windows
+      ? `in PowerShell (outside VS Code), run this; it asks for the ${what}, masked, and stores it for your Windows user:\n` +
+        `       ${windowsSetCommand(name)}`
+      : `in Terminal, run \`${edit(profile)}\` (outside VS Code: a file open in VS Code is sent to the chat), ` +
+        `add these lines at the very end, with your values between the quotes, and save:\n` +
+        `       export ${name}="…"   (from https://app.leanscope.ai/, avatar top-right)\n` +
+        `       export LEANSCOPE_OPENAI_API_KEY="…"   (optional, needed to run choreos)`;
 
   if (!readsEnv) {
     say(
@@ -92,23 +130,24 @@ export async function check(context, client, options, deps = {}) {
   }
   for (const s of client.envSecrets(options)) {
     const set = Boolean(env[s.env]?.trim());
-    const where = exportedIn(s.env);
-    const exported = where.length > 0 ? `exported in ${where.join(', ')}` : 'not exported in any shell profile';
+    const where = storedIn(s.env);
+    const stored =
+      where.length > 0
+        ? windows ? 'set in your Windows user environment' : `exported in ${where.join(', ')}`
+        : windows ? 'not set in your Windows user environment' : 'not exported in any shell profile';
     const mark = set ? '✓' : s.required ? '✗' : '–';
-    say(mark, `${s.env}: ${set ? 'set' : 'not set'} in this shell, ${exported}.`);
+    say(mark, `${s.env}: ${set ? 'set' : 'not set'} in this shell, ${stored}.`);
     if (s.required && !set) {
       ok = false;
       if (where.length === 0) {
-        next.push(
-          `in Terminal, run \`${edit(profile)}\` (outside VS Code: a file open in VS Code is sent to the chat), ` +
-            `add these lines at the very end, with your values between the quotes, and save:\n` +
-            `       export ${s.env}="…"   (from https://app.leanscope.ai/, avatar top-right)\n` +
-            `       export LEANSCOPE_OPENAI_API_KEY="…"   (optional, needed to run choreos)`,
-        );
+        next.push(storeStep(s.env, 'token (from https://app.leanscope.ai/, avatar top-right)'));
+        if (windows) next.push(`for an LLM key (optional, needed to run choreos), the same with LEANSCOPE_OPENAI_API_KEY`);
       } else {
         next.push(
-          `${where[0]} has the variable, but ${client.name} was started without it. ` +
-            'Started from the Dock or Spotlight, VS Code does not hand your shell profile to Copilot sessions. Nothing in the file needs to change',
+          windows
+            ? `${s.env} is set for your Windows user, but ${client.name} was started before it was. Nothing needs to change`
+            : `${where[0]} has the variable, but ${client.name} was started without it. ` +
+                'Started from the Dock or Spotlight, VS Code does not hand your shell profile to Copilot sessions. Nothing in the file needs to change',
         );
       }
     }
@@ -117,20 +156,43 @@ export async function check(context, client, options, deps = {}) {
     say('–', 'No LLM key is set: you can model choreos, but running one needs at least one.');
   }
 
-  // 3. The live probe, with the token this shell sees, or else the one in the shell profile.
-  const fromProfile = !tokenSet && tokenExported.length > 0;
-  const token = tokenSet ? env[TOKEN.env].trim() : fromProfile ? (deps.profileValue ?? profileValue)(TOKEN.env, env) : '';
+  // 3. The live probe, with the token this shell sees, or else the stored one.
+  const fromStore = !tokenSet && tokenStored.length > 0;
+  const stored = (name) => (windows ? userEnv(name, env) : (deps.profileValue ?? profileValue)(name, env));
+  const token = tokenSet ? env[TOKEN.env].trim() : fromStore ? stored(TOKEN.env) : '';
   if (!token) {
-    say('–', `Probe skipped: ${TOKEN.env} isn't set in this shell${fromProfile ? ', and an interactive shell could not read it from your profile' : ''}.`);
+    const where = windows ? 'your Windows user environment' : 'your profile';
+    say('–', `Probe skipped: ${TOKEN.env} isn't set in this shell${fromStore ? `, and it could not be read from ${where}` : ''}.`);
   } else {
-    const result = await probe(deps.probeUrl ?? url(ADMIN), token, doFetch);
-    const which = fromProfile ? `the token in ${tokenExported[0]}` : 'that token';
-    say(result.ok ? '✓' : '✗', `leanscope-admin with ${which}: ${result.text}`);
-    if (!result.ok) ok = false;
-    if (result.rejected) {
-      const at = tokenExported[0] ?? profile;
+    const result = await probe(deps.probeUrl ?? url(probed), token, doFetch, probed.name);
+    const which = fromStore ? `the token in ${tokenStored[0]}` : 'that token';
+    if (result.ok && bound !== undefined && !result.ids.includes(bound)) {
+      // Accepted, but for another repository: a project/token mismatch, not a setup problem.
+      ok = false;
+      say(
+        '✗',
+        `${probed.name} with ${which}: token for a different repository. It reaches ${result.ids.join(', ') || '(none)'}, ` +
+          `but this server is bound to repository ${bound}.`,
+      );
       next.push(
-        `get a fresh personal team-repos access token at https://app.leanscope.ai/ (avatar, top-right); in Terminal, run \`${edit(at)}\` and replace the old value between the quotes, save`,
+        `put the personal team-repos access token of repository ${bound} into ${TOKEN.env} ` +
+          '(https://app.leanscope.ai/, avatar top-right; open that repository first). The configuration is fine: only the token needs to change',
+      );
+      next.push(windows ? windowsSetCommand(TOKEN.env) : `in Terminal, run \`${edit(tokenStored[0] ?? profile)}\` and replace the value of ${TOKEN.env}`);
+    } else {
+      say(result.ok ? '✓' : '✗', `${probed.name} with ${which}: ${result.text}`);
+      if (!result.ok) ok = false;
+      if (result.ok && options.name && bound === undefined && result.ids.length === 1) {
+        lines.push(
+          `  ${probed.name} isn't bound to a repository. To bind it to ${result.ids[0]} (no repositoryId in the tools, and a wrong token fails instead of reading another repository): node ${setup} --clients ${client.id}${project} --repository ${result.ids[0]}`,
+        );
+      }
+    }
+    if (result.rejected) {
+      next.push(
+        windows
+          ? `get a fresh personal team-repos access token at https://app.leanscope.ai/ (avatar, top-right), then in PowerShell (outside VS Code): ${windowsSetCommand(TOKEN.env)}`
+          : `get a fresh personal team-repos access token at https://app.leanscope.ai/ (avatar, top-right); in Terminal, run \`${edit(tokenStored[0] ?? profile)}\` and replace the old value between the quotes, save`,
       );
     }
     if (!readsEnv && result.ok) {
@@ -142,14 +204,23 @@ export async function check(context, client, options, deps = {}) {
 
   // 4. What the user does now.
   if (readsEnv && (next.length > 0 || !tokenSet)) {
-    next.push(`then reload: ${RELOAD[client.id] ?? 'restart the client from a new terminal'}`);
+    next.push(`then reload: ${reload(client.id)}`);
   } else if (readsEnv && ok) {
     lines.push(
-      `  This shell sees a working token. If ${client.name} still reports a 401 or a rejected token, it started before the variable was set: ${RELOAD[client.id] ?? 'restart it from a new terminal'}.`,
+      `  This shell sees a working token. If ${client.name} still reports a 401 or a rejected token, it started before the variable was set: ${reload(client.id)}.`,
     );
   }
   if (next.length > 0) lines.push('', 'Next:', ...next.map((n, i) => `  ${i + 1}. ${n}`));
   return { ok, lines: lines.map((l) => l.replaceAll('<project>', context.project)) };
+}
+
+/** The repository id in the URL of `serverName`'s entry (`…/mcp/<id>`), or undefined. */
+function boundRepository(text, serverName) {
+  if (!text) return undefined;
+  const at = text.indexOf(serverName);
+  if (at < 0) return undefined;
+  const match = text.slice(at).match(/https?:\/\/[^"\s]*?\/mcp(?:\/(\d+))?(?=["\s])/);
+  return match?.[1] === undefined ? undefined : Number(match[1]);
 }
 
 /** The LeanScope MCP hosts in a client's file other than the catalog's (e.g. the old dev host). */
@@ -159,7 +230,7 @@ function staleHosts(text) {
 }
 
 /** The leanscope-* servers (or, for Claude Code, the enabled plugin) a client's file registers. */
-function registeredServers(clientId, text) {
+function registeredServers(clientId, text, servers) {
   if (!text) return [];
   if (clientId === 'claude-code') {
     try {
@@ -169,7 +240,7 @@ function registeredServers(clientId, text) {
     }
   }
   if (clientId === 'codex') {
-    return SERVERS.map((s) => s.name).filter((n) => text.includes(`[mcp_servers.${n}]`));
+    return servers.map((s) => s.name).filter((n) => text.includes(`[mcp_servers.${n}]`));
   }
   return leanscopeEntries(text).map((e) => e.name);
 }
@@ -204,16 +275,34 @@ function profileValue(name, env) {
   }
 }
 
+/**
+ * Windows: the value of the *user* variable `name` (HKCU\\Environment), read by PowerShell, or ''.
+ * It also sees a variable set after this process started. Held in memory for the probe only.
+ */
+function windowsUserValue(name) {
+  try {
+    const result = spawnSync(
+      'powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-Command', `[Environment]::GetEnvironmentVariable('${name}', 'User')`],
+      { encoding: 'utf8', timeout: 15000, stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true },
+    );
+    return (result.stdout ?? '').trim();
+  } catch {
+    return '';
+  }
+}
+
 /** The profile a new terminal reads, by login shell. */
 function defaultProfile(home, env) {
   return join(home, (env.SHELL ?? '').endsWith('bash') ? '.bashrc' : '.zshrc');
 }
 
 /**
- * Ask leanscope-admin which repositories the token reaches: MCP `initialize`, then `tools/call`.
- * Returns { ok, rejected, text }. Never puts the token or the raw answer into `text`.
+ * Ask the server which repositories the token reaches: MCP `initialize`, then `tools/call`
+ * `get_credential_permissions` (leanscope-admin, or a project's root server).
+ * Returns { ok, rejected, ids, text }. Never puts the token or the raw answer into `text`.
  */
-export async function probe(endpoint, token, doFetch = globalThis.fetch) {
+export async function probe(endpoint, token, doFetch = globalThis.fetch, serverName = 'leanscope-admin') {
   const headers = {
     'Content-Type': 'application/json',
     Accept: 'application/json, text/event-stream',
@@ -238,10 +327,10 @@ export async function probe(endpoint, token, doFetch = globalThis.fetch) {
       capabilities: {},
       clientInfo: { name: 'leanscope-agent-kit-check', version: '1' },
     });
-    const failed = classify(init);
+    const failed = classify(init, serverName);
     if (failed) return failed;
     const result = await call(2, 'tools/call', { name: 'get_credential_permissions', arguments: {} });
-    const failedCall = classify(result);
+    const failedCall = classify(result, serverName);
     if (failedCall) return failedCall;
     const r = result.message?.result;
     const errorText = r?.content?.find((c) => c.type === 'text')?.text ?? '';
@@ -253,16 +342,16 @@ export async function probe(endpoint, token, doFetch = globalThis.fetch) {
     }
     const ids = r?.structuredContent?.repositoryIds ?? safeJson(errorText)?.repositoryIds;
     if (Array.isArray(ids)) {
-      return { ok: true, text: `ok, the token reaches repository ${ids.join(', ') || '(none)'}.` };
+      return { ok: true, ids, text: `ok, the token reaches repository ${ids.join(', ') || '(none)'}.` };
     }
-    return { ok: false, text: 'unexpected answer from leanscope-admin.' };
+    return { ok: false, text: `unexpected answer from ${serverName}.` };
   } catch (error) {
     const reason = error?.name === 'TimeoutError' ? 'timed out' : error?.cause?.code ?? error?.message ?? 'failed';
     return { ok: false, text: `no connection to ${endpoint} (${reason}).` };
   }
 }
 
-function classify({ status, message }) {
+function classify({ status, message }, serverName) {
   const error = message?.error?.message ?? '';
   if (status === 401 || status === 403) {
     return { ok: false, rejected: true, text: `rejected (HTTP ${status}): the token is wrong, expired or revoked.` };
@@ -270,8 +359,8 @@ function classify({ status, message }) {
   if (status === 404 || /Unknown MCP channel/i.test(error)) {
     return { ok: false, text: 'the host has no admin channel (404 / "Unknown MCP channel"): nothing you can fix; tell the LeanScope team.' };
   }
-  if (status >= 400) return { ok: false, text: `HTTP ${status} from leanscope-admin.` };
-  if (message?.error) return { ok: false, text: `error from leanscope-admin: ${error.slice(0, 200)}` };
+  if (status >= 400) return { ok: false, text: `HTTP ${status} from ${serverName}.` };
+  if (message?.error) return { ok: false, text: `error from ${serverName}: ${error.slice(0, 200)}` };
   return undefined;
 }
 

@@ -730,3 +730,214 @@ test('dry run writes nothing', () => {
   assert.match(out, /would write .*\.cursor\/mcp\.json/);
   assert.throws(() => read(dir, '.cursor', 'mcp.json'));
 });
+
+// --- several projects: --name / --repository ---------------------------------------------------
+
+/** Run the setup for copilot-cli against one shared COPILOT_HOME, as two projects would. */
+function copilotSetup(home, args, env = {}) {
+  return spawnSync(process.execPath, [script, '--project', mkdtempSync(join(tmpdir(), 'setup-mcp-')), '--clients', 'copilot-cli', ...args], {
+    env: { PATH: process.env.PATH, HOME: home, COPILOT_HOME: join(home, '.copilot'), ...env },
+    encoding: 'utf8',
+  });
+}
+
+test('--name: two projects get their own server and token variable in the Copilot user config', () => {
+  const home = mkdtempSync(join(tmpdir(), 'setup-mcp-home-'));
+  mkdirSync(join(home, '.copilot'));
+  writeFileSync(
+    join(home, '.copilot', 'mcp-config.json'),
+    JSON.stringify({ mcpServers: { 'open-knowledge': { command: 'ok' } } }),
+  );
+  const a = copilotSetup(home, ['--name', 'huk-erfassung', '--repository', '2514']);
+  assert.equal(a.status, 0, a.stderr);
+  copilotSetup(home, ['--name', 'other-project']);
+  const { mcpServers } = json(home, '.copilot', 'mcp-config.json');
+  assert.deepEqual(mcpServers['open-knowledge'], { command: 'ok' });
+  const huk = mcpServers['leanscope-mcp-huk-erfassung'];
+  assert.equal(huk.url, `${HOST}/mcp/2514`);
+  assert.equal(huk.headers.Authorization, 'Bearer ${LEANSCOPE_MCP_HUK_ERFASSUNG}');
+  assert.equal(huk.headers['X-LeanScope-Key-OpenAI'], '${LEANSCOPE_OPENAI_API_KEY:-}'); // keys are shared
+  const other = mcpServers['leanscope-mcp-other-project'];
+  assert.equal(other.url, `${HOST}/mcp`); // no --repository: unbound
+  assert.equal(other.headers.Authorization, 'Bearer ${LEANSCOPE_MCP_OTHER_PROJECT}');
+  assert.equal(mcpServers['leanscope-admin'], undefined); // one server per project, not three
+  // The note for the project's AGENTS.md names the server, the repository and the variable.
+  assert.match(a.stdout, /## LeanScope/);
+  assert.match(a.stdout, /`leanscope-mcp-huk-erfassung` \(repository 2514\)/);
+  assert.match(a.stdout, /`LEANSCOPE_MCP_HUK_ERFASSUNG`/);
+  assert.match(a.stdout, /lacks 2514, stop and report a project\/token mismatch/);
+  // No inspect warning about the derived variable.
+  assert.doesNotMatch(a.stderr, /doesn't define/);
+});
+
+test('--name in VS Code: its own masked input; the other set’s inputs survive', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'setup-mcp-'));
+  run(['--clients', 'vscode'], { dir });
+  run(['--clients', 'vscode', '--name', 'huk-erfassung', '--repository', '2514'], { dir });
+  const config = json(dir, '.vscode', 'mcp.json');
+  assert.equal(
+    config.servers['leanscope-mcp-huk-erfassung'].headers.Authorization,
+    'Bearer ${input:leanscope-mcp-huk-erfassung-token}',
+  );
+  const ids = config.inputs.map((i) => i.id).sort();
+  assert.deepEqual(ids, ['leanscope-mcp-huk-erfassung-token', 'leanscope-openai', 'leanscope-token']);
+  assert.ok(config.inputs.every((i) => i.password === true));
+  // Rewriting the default set keeps the project's token input.
+  run(['--clients', 'vscode'], { dir });
+  assert.ok(json(dir, '.vscode', 'mcp.json').inputs.some((i) => i.id === 'leanscope-mcp-huk-erfassung-token'));
+});
+
+test('--name in Cursor and Codex: the derived variable, and a Codex block of its own', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'setup-mcp-'));
+  run(['--clients', 'cursor,codex'], { dir });
+  run(['--clients', 'cursor,codex', '--name', 'a', '--repository', '7'], { dir });
+  run(['--clients', 'codex', '--name', 'a-b'], { dir });
+  const cursor = json(dir, '.cursor', 'mcp.json').mcpServers;
+  assert.equal(cursor['leanscope-mcp-a'].headers.Authorization, 'Bearer ${env:LEANSCOPE_MCP_A}');
+  assert.ok(cursor['leanscope-admin']);
+  const toml = read(dir, '.codex', 'config.toml');
+  assert.ok(toml.includes(CODEX_BLOCK)); // the default block is untouched
+  assert.match(toml, /\[mcp_servers\.leanscope-mcp-a\]\nurl = ".*\/mcp\/7"\nbearer_token_env_var = "LEANSCOPE_MCP_A"/);
+  assert.match(toml, /\[mcp_servers\.leanscope-mcp-a-b\]\nurl = ".*\/mcp"\nbearer_token_env_var = "LEANSCOPE_MCP_A_B"/);
+  // Running again replaces each block in place instead of adding one.
+  run(['--clients', 'codex', '--name', 'a', '--repository', '7'], { dir });
+  assert.equal(read(dir, '.codex', 'config.toml').split('[mcp_servers.leanscope-mcp-a]').length, 2);
+});
+
+test('--name and --repository are validated; Claude Code refuses --name', () => {
+  for (const args of [
+    ['--clients', 'copilot-cli', '--name', 'Bad_Name'],
+    ['--clients', 'copilot-cli', '--name', 'ok', '--repository', 'abc'],
+    ['--clients', 'copilot-cli', '--name', 'ok', '--repository', '0'],
+    ['--clients', 'copilot-cli', '--repository', '12'],
+  ]) {
+    assert.equal(runAll(args).status, 1, args.join(' '));
+  }
+  const claude = runAll(['--clients', 'claude-code', '--name', 'ok']);
+  assert.equal(claude.status, 1);
+  assert.match(claude.stderr, /not available for Claude Code/);
+  assert.ok(!existsSync(join(claude.dir, '.claude', 'settings.json')));
+});
+
+test('inspect accepts a project server’s own variable, flags literals and foreign variables', async () => {
+  const { leanscopeEntries } = await import('./setup-mcp/inspect.mjs');
+  const entries = leanscopeEntries(
+    JSON.stringify({
+      mcpServers: {
+        'leanscope-mcp-a': { headers: { Authorization: 'Bearer ${LEANSCOPE_MCP_A}' } },
+        'leanscope-mcp-b': { headers: { Authorization: 'Bearer ${LEANSCOPE_MCP_A}' } },
+        'leanscope-mcp-c': { headers: { Authorization: 'Bearer not-a-real-token-0000' } },
+        'leanscope-mcp-d': { headers: { Authorization: 'Bearer ${input:leanscope-mcp-d-token}' } },
+      },
+    }),
+  );
+  const problems = Object.fromEntries(entries.map((e) => [e.name, e.problems]));
+  assert.deepEqual(problems['leanscope-mcp-a'], []);
+  assert.match(problems['leanscope-mcp-b'].join(), /LEANSCOPE_MCP_A}, which this kit doesn't define/);
+  assert.match(problems['leanscope-mcp-c'].join(), /literal value/);
+  assert.ok(!problems['leanscope-mcp-c'].join().includes('not-a-real-token'));
+  assert.deepEqual(problems['leanscope-mcp-d'], []);
+});
+
+test('--check --name: a token for another repository is a mismatch, not a setup problem', async () => {
+  const stub = await adminStub(permissions([1]));
+  try {
+    const home = mkdtempSync(join(tmpdir(), 'setup-mcp-home-'));
+    const env = { LEANSCOPE_MCP_HUK: FAKE_TOKEN };
+    copilotSetup(home, ['--name', 'huk', '--repository', '2'], env);
+    const { out, status } = await runCheck(['--clients', 'copilot-cli', '--name', 'huk', '--probe-url', stub.url], { home, env });
+    assert.equal(status, 1);
+    assert.match(out, /registers leanscope-mcp-huk/);
+    assert.match(out, /token for a different repository\. It reaches 1, but this server is bound to repository 2/);
+    assert.match(out, /LEANSCOPE_MCP_HUK/);
+    assert.doesNotMatch(out, /run the setup/);
+    assert.ok(!out.includes(FAKE_TOKEN), 'the token was printed');
+
+    // The right token: ok.
+    const good = await adminStub(permissions([2]));
+    try {
+      const ok = await runCheck(['--clients', 'copilot-cli', '--name', 'huk', '--probe-url', good.url], { home, env });
+      assert.match(ok.out, /leanscope-mcp-huk with that token: ok, the token reaches repository 2/);
+    } finally {
+      good.close();
+    }
+  } finally {
+    stub.close();
+  }
+});
+
+test('--check --name on an unbound server suggests binding it to the token’s repository', async () => {
+  const stub = await adminStub(permissions([42]));
+  try {
+    const home = mkdtempSync(join(tmpdir(), 'setup-mcp-home-'));
+    const env = { LEANSCOPE_MCP_P: FAKE_TOKEN };
+    copilotSetup(home, ['--name', 'p'], env);
+    const { out } = await runCheck(['--clients', 'copilot-cli', '--name', 'p', '--probe-url', stub.url], { home, env });
+    assert.match(out, /--name p --repository 42/);
+  } finally {
+    stub.close();
+  }
+});
+
+test('--check on Windows: user environment instead of profiles, a masked PowerShell prompt, no value', async () => {
+  const { check } = await import('./setup-mcp/check.mjs');
+  const { CLIENTS } = await import('./setup-mcp/clients/index.mjs');
+  const home = mkdtempSync(join(tmpdir(), 'setup-mcp-home-'));
+  const context = { project: mkdtempSync(join(tmpdir(), 'setup-mcp-')), home, kit };
+  const saved = process.env.COPILOT_HOME;
+  delete process.env.COPILOT_HOME;
+  const fetch = async () => new Response(JSON.stringify({ jsonrpc: '2.0', id: 1, result: {} }));
+  try {
+    // Nowhere: the PowerShell line with the derived name; no profile, no ⌘Q.
+    const none = await check(context, CLIENTS['copilot-cli'], { name: 'huk' }, {
+      env: {}, platform: 'win32', userEnv: () => '', fetch,
+    });
+    const text = none.lines.join('\n');
+    assert.equal(none.ok, false);
+    assert.match(text, /not set in your Windows user environment/);
+    assert.match(text, /Read-Host -AsSecureString 'LEANSCOPE_MCP_HUK'/);
+    assert.match(text, /SetEnvironmentVariable\('LEANSCOPE_MCP_HUK', .*'User'\)/);
+    assert.doesNotMatch(text, /\.zshrc|⌘Q|setx/);
+
+    // Set for the user, but the client started before: restart it; the probe uses that value.
+    let sent;
+    const probeFetch = async (_url, init) => {
+      sent = init.headers.Authorization;
+      const { id, method } = JSON.parse(init.body);
+      const result = permissions([5])(undefined, method).result;
+      return new Response(JSON.stringify({ jsonrpc: '2.0', id, result }), { headers: { 'Content-Type': 'application/json' } });
+    };
+    const later = await check(context, CLIENTS['copilot-cli'], { name: 'huk' }, {
+      env: {}, platform: 'win32', userEnv: (n) => (n === 'LEANSCOPE_MCP_HUK' ? FAKE_TOKEN : ''), fetch: probeFetch,
+    });
+    const laterText = later.lines.join('\n');
+    assert.equal(sent, `Bearer ${FAKE_TOKEN}`);
+    assert.match(laterText, /set in your Windows user environment/);
+    assert.match(laterText, /started before it was/);
+    assert.match(laterText, /File → Exit/);
+    assert.ok(!laterText.includes(FAKE_TOKEN), 'the value was printed');
+  } finally {
+    if (saved === undefined) delete process.env.COPILOT_HOME;
+    else process.env.COPILOT_HOME = saved;
+  }
+});
+
+test('the quickstart is for setup and repair only, not the entry point of every LeanScope task', () => {
+  const skill = read(kit, 'skills', 'leanscope-quickstart', 'SKILL.md');
+  const description = skill.match(/^description: (.*)$/m)[1];
+  assert.doesNotMatch(description, /Use first whenever/i);
+  assert.match(description, /^Use to set up or repair/);
+  assert.match(description, /Not for ordinary LeanScope tasks/);
+  const agents = read(kit, 'AGENTS.md');
+  assert.doesNotMatch(agents, /Start with \*\*`leanscope-quickstart`\*\* whenever/);
+  // Each task skill checks the connection itself and continues when it works.
+  for (const name of ['model-a-choreo', 'run-a-choreo', 'write-a-worker']) {
+    const text = read(kit, 'skills', name, 'SKILL.md');
+    assert.match(text, /## LeanScope/, `${name} doesn't look for the project's server`);
+    assert.match(text, /mismatch|straight on/, `${name}`);
+  }
+  // A wrong repository is its own state, never a reason to set up again.
+  assert.match(skill, /\*\*wrong repository\*\*/);
+  assert.match(skill, /Don't run the setup again, don't add a configuration/);
+  assert.match(skill, /## Several LeanScope projects/);
+});

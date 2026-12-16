@@ -4,10 +4,13 @@
 
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { SECRETS, SERVERS } from './catalog.mjs';
+import { PROJECT_PREFIX, SECRETS, SERVERS, projectTokenEnv } from './catalog.mjs';
 import copilotCli from './clients/copilot-cli.mjs';
 
 const OURS = new Set(SERVERS.map((s) => s.name));
+
+/** One of the kit's servers: the default three, or a project server `leanscope-mcp-<name>`. */
+export const isOurs = (name) => OURS.has(name) || name.startsWith(PROJECT_PREFIX);
 
 /** What a `${…}` in one of our headers may name: a catalog variable, a kit input, a plugin option. */
 const ALLOWED = SECRETS.flatMap((s) => [
@@ -17,6 +20,13 @@ const ALLOWED = SECRETS.flatMap((s) => [
   `input:leanscope-${s.id}`,
   `user_config.${s.id}`,
 ]);
+
+/** What a project server may name besides: its own token variable and its own input. */
+const allowedFor = (serverName) => {
+  if (!serverName.startsWith(PROJECT_PREFIX)) return ALLOWED;
+  const env = projectTokenEnv(serverName.slice(PROJECT_PREFIX.length));
+  return [...ALLOWED, env, `${env}:-`, `env:${env}`, `input:${serverName}-token`];
+};
 
 /** The files that VS Code (either harness) and Copilot CLI may load together. */
 export const sharedConfigs = ({ project, home }) => [
@@ -37,11 +47,11 @@ export function leanscopeEntries(text) {
   const servers = config.servers ?? config.mcpServers ?? config;
   if (!servers || typeof servers !== 'object') return [];
   return Object.entries(servers)
-    .filter(([name]) => OURS.has(name))
-    .map(([name, server]) => ({ name, problems: problems(server) }));
+    .filter(([name]) => isOurs(name))
+    .map(([name, server]) => ({ name, problems: problems(server, allowedFor(name)) }));
 }
 
-function problems(server) {
+function problems(server, allowed) {
   const found = [];
   for (const [header, value] of Object.entries(server?.headers ?? {})) {
     if (typeof value !== 'string') continue;
@@ -50,7 +60,7 @@ function problems(server) {
       found.push(`${header} holds a literal value instead of a reference`); // never echo the value
     }
     for (const ref of refs) {
-      if (!ALLOWED.includes(ref)) found.push(`${header} references \${${ref}}, which this kit doesn't define`);
+      if (!allowed.includes(ref)) found.push(`${header} references \${${ref}}, which this kit doesn't define`);
     }
   }
   return found;
@@ -91,9 +101,10 @@ export function inspect(context, written, read = readIfThere) {
   const vscode = configs.find((c) => c.client === 'vscode');
   const copilot = configs.find((c) => c.client === 'copilot-cli');
   const touched = written.includes('vscode') || written.includes('copilot-cli');
-  if (touched && vscode.entries.length > 0 && copilot.entries.length > 0) {
+  const twice = vscode.entries.filter((v) => copilot.entries.some((c) => c.name === v.name));
+  if (touched && twice.length > 0) {
     warnings.push(
-      `The leanscope-* servers are now in ${vscode.file} and in ${copilot.file}. VS Code Local ` +
+      `${twice.map((e) => e.name).join(', ')} are now in ${vscode.file} and in ${copilot.file}. VS Code Local ` +
         'sessions can load both, and then list them twice. Keep one: only Local sessions → keep ' +
         `${vscode.what}; Copilot sessions or Copilot CLI → keep ${copilot.what} and remove the ` +
         'leanscope-* servers and inputs from .vscode/mcp.json.',

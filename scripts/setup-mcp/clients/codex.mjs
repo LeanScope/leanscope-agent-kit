@@ -3,13 +3,16 @@
 //
 // Rather than parse and re-serialise a TOML file this script doesn't own, it owns ONE block between
 // two marker lines and replaces exactly that block on every run. The rest of the file is never
-// touched or reformatted.
+// touched or reformatted. A project server (`--name`) gets a block of its own, so sets never
+// overwrite each other.
 
 import { join } from 'node:path';
-import { SERVERS, secret, selectedSecrets, url } from '../catalog.mjs';
+import { projectServerName, secret, selectedSecrets, serversFor, url } from '../catalog.mjs';
 
-const BEGIN = '# >>> leanscope agent-kit (managed by scripts/setup-mcp.mjs) >>>';
-const END = '# <<< leanscope agent-kit <<<';
+const markers = (options) => {
+  const tag = options.name ? `leanscope agent-kit ${projectServerName(options.name)}` : 'leanscope agent-kit';
+  return { begin: `# >>> ${tag} (managed by scripts/setup-mcp.mjs) >>>`, end: `# <<< ${tag} <<<` };
+};
 
 export default {
   id: 'codex',
@@ -17,27 +20,31 @@ export default {
   target: ({ project }) => join(project, '.codex', 'config.toml'),
 
   render(options) {
-    const ids = new Set(selectedSecrets(options.keys).map((s) => s.id));
-    const sections = SERVERS.map((server) => {
+    const ids = new Set(selectedSecrets(options.keys, options).map((s) => s.id));
+    const sections = serversFor(options).map((server) => {
       const lines = [`[mcp_servers.${server.name}]`, `url = "${url(server)}"`];
       const extra = [];
       for (const [header, h] of Object.entries(server.headers)) {
         if (!ids.has(h.secret)) continue;
         if (header === 'Authorization' && h.prefix === 'Bearer ') {
-          lines.push(`bearer_token_env_var = "${secret(h.secret).env}"`);
+          lines.push(`bearer_token_env_var = "${secret(h.secret, options).env}"`);
         } else {
-          extra.push(`"${header}" = "${secret(h.secret).env}"`);
+          extra.push(`"${header}" = "${secret(h.secret, options).env}"`);
         }
       }
       if (extra.length > 0) lines.push(`env_http_headers = { ${extra.join(', ')} }`);
       return lines.join('\n');
     });
-    return [BEGIN, sections.join('\n\n'), END].join('\n');
+    const { begin, end } = markers(options);
+    return [begin, sections.join('\n\n'), end].join('\n');
   },
 
   merge(current = '', block) {
+    // The block's own first and last line are its markers.
+    const lines = block.split('\n');
+    const [BEGIN, END] = [lines[0], lines[lines.length - 1]];
     const start = current.indexOf(BEGIN);
-    const end = current.indexOf(END);
+    const end = start >= 0 ? current.indexOf(END, start) : -1;
     if (start >= 0 && end > start) {
       return `${current.slice(0, start)}${block}${current.slice(end + END.length)}`;
     }
@@ -45,6 +52,6 @@ export default {
     return `${current}${gap}${block}\n`;
   },
 
-  envSecrets: (options) => selectedSecrets(options.keys),
+  envSecrets: (options) => selectedSecrets(options.keys, options),
   after: () => 'Codex reads a project .codex/config.toml only when you trust the project.',
 };

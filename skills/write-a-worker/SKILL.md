@@ -11,6 +11,11 @@ and then the choreo continues. The session shows the worker's progress while it 
 
 ## Before you start
 
+- **Connected?** Use the project's LeanScope server: the one its `AGENTS.md` names under
+  `## LeanScope`, otherwise the `leanscope-*` servers. Call `get_credential_permissions` once.
+  When it returns `repositoryIds`, go on. When the tools are missing or the token is rejected,
+  follow `leanscope-quickstart`. A repository other than the one the project expects is a
+  project/token mismatch: report it and stop.
 - **Is there already a worker for this?** Ask the user. A worker LeanScope hosts is just attached; no
   code needed (skip to step 4).
 - **Reachability.** The *hosted* agent server calls the worker — `localhost` is not reachable. During
@@ -47,7 +52,9 @@ Keep the path hard to guess (`WORKER_PATH`): anyone who knows the URL can call i
 ## 4. Register and attach it (`leanscope-graphql`, read `model-a-choreo` write rules first)
 
 Pass the repository id as `repositoryId` to every `leanscope-graphql` tool: the one the user
-named, otherwise the one `leanscope-quickstart` step 3 found.
+named, otherwise the one in the project's `## LeanScope` note, otherwise the one
+`get_credential_permissions` returns. On a project server bound to a repository
+(`leanscope-mcp-<project>`), the tools take no `repositoryId`: leave it out.
 
 1. A worker resource `W` (written under the input key `equipments`, see write rule 12) whose `parameters` declare its arguments — each
    `{ _guid: <new UUID>, key: "<argument>", value: "<what it means>" }`.
