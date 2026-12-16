@@ -12,7 +12,7 @@ export default {
 
   render: (options) =>
     Object.fromEntries(
-      renderServers((s) => `\${env:${s.env}}`, options.keys).map(({ name, url, headers }) => [
+      renderServers((s) => `\${env:${s.env}}`, options.keys, options).map(({ name, url, headers }) => [
         name,
         { url, headers },
       ]),
@@ -20,6 +20,6 @@ export default {
 
   merge: (text, servers, file) => stringify(mergeServers(parse(text, file), 'mcpServers', servers)),
 
-  envSecrets: (options) => selectedSecrets(options.keys),
+  envSecrets: (options) => selectedSecrets(options.keys, options),
   after: () => 'Cursor reads the file and the variables when it next starts.',
 };

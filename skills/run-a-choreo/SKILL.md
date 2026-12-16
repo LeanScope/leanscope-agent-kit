@@ -11,8 +11,10 @@ the `leanscope-agents` MCP server — as the user, on the user's own LLM keys.
 
 ## Before you start
 
-1. The `leanscope-agents` MCP server is connected and lists `session_start`. If it is missing, run
-   the `leanscope-quickstart` skill first.
+1. The session tools are there: `session_start` on `leanscope-agents`, or on the project's own
+   server when its `AGENTS.md` names one under `## LeanScope` (`leanscope-mcp-<project>`). Then
+   go straight on. If they are missing, or the token is rejected, run the `leanscope-quickstart`
+   skill first.
 2. You know the choreo's `_guid` (the scenario to run). If the user does not, find it with the
    `leanscope-graphql` server: query the repository's scenarios and let the user pick by name.
 3. **Never** ask for, accept or pass an API key in chat or in a tool argument. Keys travel from the

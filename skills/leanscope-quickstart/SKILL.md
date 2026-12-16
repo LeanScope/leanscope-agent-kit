@@ -1,6 +1,6 @@
 ---
 name: leanscope-quickstart
-description: Use first whenever the user mentions LeanScope, choreos, personas talking to humans, or this agent kit — or when a leanscope MCP tool is missing or failing. If the leanscope tools already work, it only confirms the repository and routes on, with no setup. Otherwise it asks which client the kit is for, checks the connection, and fixes it. Routes to model-a-choreo, run-a-choreo or write-a-worker.
+description: Use to set up or repair the LeanScope connection — when the user asks to set up, connect or install LeanScope or this agent kit, wants separate LeanScope servers for several projects or repositories, or when a LeanScope MCP tool is missing or a call fails with a rejected token, a wrong repository or a connection error. Not for ordinary LeanScope tasks (choreos, personas, scenarios) while the LeanScope tools work — use model-a-choreo, run-a-choreo or write-a-worker directly then. Asks which client the kit is for, checks the connection, and fixes it.
 ---
 
 # LeanScope quickstart
@@ -35,14 +35,17 @@ Three rules for the whole skill:
 
 ## Already connected? Skip the setup
 
-Most sessions start with the kit already set up. **Check that first, before step 0.** If the
-`leanscope-*` tools are in your tool list, call `get_credential_permissions` (`leanscope-admin`).
-If it returns `repositoryIds`, the kit works: say so in one line ("LeanScope is connected,
-repository …") and go straight to step 3 and step 4. Don't ask the client question, don't run
-`--check` or the setup, and don't touch any config file. An existing, working configuration is
-never a reason to set up again.
+Most sessions start with the kit already set up. **Check that first, before step 0.** Which
+server: the one the project's `AGENTS.md` names under `## LeanScope` (`leanscope-mcp-<project>`,
+see *Several LeanScope projects*), otherwise `leanscope-admin`. If its tools are in your tool list,
+call `get_credential_permissions` there. If it returns `repositoryIds`, the kit works: say so in
+one line ("LeanScope is connected, repository …") and go straight to step 3 and step 4. Don't ask
+the client question, don't run `--check` or the setup, and don't touch any config file.
+An existing, working configuration is never a reason to set up again.
 
-Only when the tools are missing, or that call fails, continue with step 0.
+If it returns a repository other than the one the project's note expects, that is a **wrong
+repository** (step 1), not a missing setup. Only when the tools are missing, or that call fails,
+continue with step 0.
 
 ## 0. Which client and session are you in?
 
@@ -97,6 +100,12 @@ Each server is in one of three states. Tell the user which one, because the fixe
   configuration *for the session you are in*, even if a file elsewhere lists the server (a VS Code
   Copilot session skips `.vscode/mcp.json` servers that need an input). Go to step 2, *Run the
   setup*.
+- **wrong repository**: the token is accepted, but `repositoryIds` lacks the repository the
+  project expects (its `## LeanScope` note, or the one the user named). That's a project/token
+  mismatch: the variable holds another project's token, or the user is in the wrong project.
+  Say exactly that, with both ids. Don't run the setup again, don't add a configuration, and don't
+  query or write anything until it is fixed. The fix is the token in that project's variable
+  (*Secrets*), then a reload.
 - **configured but failing**: the tool exists, or the client lists the server, but the call or the
   start fails. That's authentication or startup, not missing configuration: don't run the setup
   again, and don't add a second configuration. Run `--check` (step 2) and name the cause:
@@ -124,6 +133,7 @@ read or written. Fix the connection first (step 2), then ask.
 ## 2. Fix what is missing
 
 **Never ask the user to paste a token or key into the chat**, and never write one into a file.
+Several LeanScope repositories? Read *Several LeanScope projects* below first.
 
 ### Diagnose first: `--check`
 
@@ -194,18 +204,35 @@ the user to update it (README, *GitHub Copilot in VS Code*), then reload the win
 ### Secrets
 
 Where a client reads the environment, these are the variables, exactly as `.env.example` names
-them. The user puts them in their shell profile themselves; you never see or write the values. A
-project `.env` is not read by any MCP client. Tell them exactly what to do, with a command that
-opens the file **outside VS Code**: in Terminal, `open -e ~/.zshrc` (macOS, opens TextEdit) or
-`nano ~/.zshrc`. Then: add these lines at the very end, with the values between the quotes, and
-save:
+them (a project server's token: `LEANSCOPE_MCP_<PROJECT>`, see below). The user sets them
+themselves; you never see or write the values. A project `.env` is not read by any MCP client.
+The value must never land on a command line, in shell history or in a file you read. Tell them
+exactly what to do, **for their OS**. `--check` picks the right way, names the file or command,
+and fills in the variable:
 
-```sh
-export LEANSCOPE_PERSONAL_TEAM_REPOS_ACCESS_TOKEN="…"
-export LEANSCOPE_OPENAI_API_KEY="…"
-```
+- **macOS / Linux**: a command that opens the shell profile **outside VS Code**: in Terminal,
+  `open -e ~/.zshrc` (macOS, opens TextEdit) or `nano ~/.zshrc`. Then: add these lines at the
+  very end, with the values between the quotes, and save:
 
-`--check` names the right profile file and prints these lines.
+  ```sh
+  export LEANSCOPE_PERSONAL_TEAM_REPOS_ACCESS_TOKEN="…"
+  export LEANSCOPE_OPENAI_API_KEY="…"
+  ```
+
+  On macOS the token can stay in the Keychain instead of the file. In Terminal,
+  `security add-generic-password -s leanscope-mcp-<project> -a "$USER" -w` asks for it, masked.
+  The profile line is then
+  `export LEANSCOPE_MCP_<PROJECT>="$(security find-generic-password -s leanscope-mcp-<project> -w)"`.
+- **Windows**: there is no profile file. The variable is a *user* environment variable, set in
+  PowerShell (outside VS Code) from a masked prompt. Never use `setx`, which puts the value on the
+  command line:
+
+  ```powershell
+  $t = Read-Host -AsSecureString 'LEANSCOPE_PERSONAL_TEAM_REPOS_ACCESS_TOKEN'; [Environment]::SetEnvironmentVariable('LEANSCOPE_PERSONAL_TEAM_REPOS_ACCESS_TOKEN', [Net.NetworkCredential]::new('', $t).Password, 'User')
+  ```
+
+  The same for each key, with its name. Apps started afterwards see it. Quit VS Code completely
+  (File → Exit, every window) and start it again; the Start menu is fine.
 
 | Variable                                                                                                               | What                                                              |
 | ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
@@ -228,17 +255,56 @@ reloads its servers. Tell the user the step for **their** client, as a command w
 | VS Code, Copilot session | open a new Copilot session                                                                                   | quit VS Code completely (⌘Q), open a **new Terminal window**, run `code <project folder>` there, open a new Copilot session. Reload Window or reopening VS Code from the Dock is **not** enough: then VS Code doesn't hand the profile's variables to Copilot sessions |
 | Copilot CLI             | start a new `copilot` session; `/mcp` shows the servers                                                       | open a new terminal, run `copilot`                                                          |
 | Codex, Cursor           | restart the client                                                                                            | quit it, start it from a new terminal (`cursor <project folder>` for Cursor)                |
+| any client, on Windows  | as above                                                                                                      | quit the client completely (VS Code: File → Exit, every window) and start it again; no terminal needed |
 
 Then check again (step 1). Still no tools → configuration is missing for this session: recheck
 step 0. Tools there but failing → authentication or startup: run `--check` again.
+
+## Several LeanScope projects
+
+For a user with several local projects, each on its own LeanScope repository and token, give each
+project its **own server**: `--name <project>`, plus `--repository <id>` when the user named the
+repository or `--check` found it. Run the setup for the client from step 0:
+
+```sh
+node <kit>/scripts/setup-mcp.mjs --clients <id> --name huk-erfassung --repository 2514
+```
+
+It writes **one** server, `leanscope-mcp-huk-erfassung`, that offers the admin, graphql and agents
+tools together. Bound to the repository (`https://mcp.leanscope.ai/mcp/2514`), its tools take no
+`repositoryId`, and a token for another repository fails instead of reading the wrong one. Its
+token lives in a variable with the same name in capitals, `LEANSCOPE_MCP_HUK_ERFASSUNG`: one
+string for the user to remember. The LLM keys stay the shared `LEANSCOPE_*_API_KEY` variables.
+A second project with another `--name` gets its own server next to it: nothing is overwritten.
+
+Where it lands, per client (only files that client reads):
+
+| Client | File | Token |
+| --- | --- | --- |
+| VS Code, Local session | the project's `.vscode/mcp.json` | masked prompt (input `leanscope-mcp-<project>-token`) |
+| VS Code, Copilot session; Copilot CLI | `~/.copilot/mcp-config.json` (user-level: every project's server is listed there, each with its own variable) | `LEANSCOPE_MCP_<PROJECT>` (*Secrets*) |
+| Cursor / Codex | the project's `.cursor/mcp.json` / `.codex/config.toml` | `LEANSCOPE_MCP_<PROJECT>` |
+| Claude Code | not yet: its plugin carries one token | — |
+
+Because Copilot lists every project's server in every project, the project has to say which one is
+its own. After the setup, the script prints a short `## LeanScope` section: the server, the
+repository, the variable name (never a value), and the rule "call `get_credential_permissions`
+first; a different repository is a mismatch". **Offer to add it to the project's `AGENTS.md`**.
+Show the text, and write it only once the user agrees. Then `--check --clients <id> --name
+<project>` confirms the token reaches that repository.
 
 ## 3. The repository id
 
 Pass the id as `repositoryId` to every `leanscope-graphql` tool:
 
 1. **The user named one** ("repository 2067"): use it.
-2. Otherwise take it from `get_credential_permissions` on `leanscope-admin`. A personal team-repos
-   access token returns exactly one repository id.
+2. Otherwise the project's `## LeanScope` note in its `AGENTS.md`.
+3. Otherwise take it from `get_credential_permissions` on `leanscope-admin` (or the project's
+   server). A personal team-repos access token returns exactly one repository id.
+
+On a project server bound to a repository, the tools take no `repositoryId` at all: leave it out.
+If the token reaches another repository than 1 or 2 name, that is a **wrong repository** (step 1):
+report it and stop.
 
 **Never ask the user for it.** If admin rejects the token, the token is the problem, and graphql
 can't read any repository with it either: fix the token (step 2). If admin can't be reached for

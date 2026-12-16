@@ -3,23 +3,27 @@
 This kit lets you model, run and extend **LeanScope choreos** — scripted conversations between AI
 personas and a human — for the user, in their own LeanScope repository, on their own LLM keys.
 
-Skills live in `skills/` (one `SKILL.md` each). Start with **`leanscope-quickstart`** whenever the
-user mentions LeanScope, choreos or this kit, or when a `leanscope-*` MCP tool is missing.
+Skills live in `skills/` (one `SKILL.md` each). When the LeanScope tools work, work on the user's
+request directly with the matching skill. Use **`leanscope-quickstart`** only to set up or repair:
+when the user asks to set up or connect LeanScope, or when a LeanScope tool is missing or fails.
 
 | Skill | When |
 | --- | --- |
-| `skills/leanscope-quickstart` | first contact (confirms the connection, sets up only what's missing); connection problems |
+| `skills/leanscope-quickstart` | setup, several LeanScope projects, connection problems; not for ordinary tasks while the tools work |
 | `skills/model-a-choreo` | create or change a choreo |
 | `skills/run-a-choreo` | run, test or debug a choreo |
 | `skills/write-a-worker` | let a step call the user's code |
 
 Three MCP servers: `leanscope-admin` (which repository the token names), `leanscope-graphql`
-(read/write the repository) and `leanscope-agents` (run sessions).
+(read/write the repository) and `leanscope-agents` (run sessions). A project set up with `--name`
+has one server instead, `leanscope-mcp-<project>`, that offers all three. Its `## LeanScope`
+section in the project's `AGENTS.md` names it: then use only that one.
 
 Rules that always apply:
 
 - Never ask for, accept, print or write a token or API key. They come from the user's environment
-  (`.env.example` lists the exact names; never invent others) through the MCP configuration.
+  (`.env.example` lists the exact names, plus the `LEANSCOPE_MCP_<PROJECT>` that `--name` derives;
+  never invent others) through the MCP configuration.
 - Never read a file that may hold one (`~/.zshrc`, `~/.bashrc`, `.env`, …), and never tell the user
   to open such a file in VS Code: an open file goes to the chat as context. `--check` looks for you.
 - If the `leanscope-*` tools already work (`get_credential_permissions` returns a repository), set
@@ -28,8 +32,10 @@ Rules that always apply:
   *Local* and *Copilot* sessions read different files) and set up only that one, with the setup
   script. Never add a workspace-root `.mcp.json` for the `leanscope-*` servers, and never leave an
   empty one behind (`--clean-root` tidies it).
-- The repository id: the one the user names wins; otherwise ask `get_credential_permissions`.
-  Never ask the user for it: if `leanscope-admin` rejects the token, fix the token.
+- The repository id: the one the user names wins; then the project's `## LeanScope` note;
+  otherwise ask `get_credential_permissions`. Never ask the user for it: if `leanscope-admin`
+  rejects the token, fix the token. A token that reaches another repository than the project
+  expects is a project/token mismatch: report it, don't set up again, and don't query.
 - Diagnose with `scripts/setup-mcp.mjs --check` yourself; hand the user one command or link, not
   a path to go and look at.
 - Never send `action: "UPDATE"` to the LeanScope API; omit `action` (see

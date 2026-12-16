@@ -5,11 +5,15 @@
 // which read the portable files instead: those need `copilot-cli`.
 
 import { join } from 'node:path';
-import { DEFAULT_PROMPTED_KEYS, renderServers, selectedSecrets } from '../catalog.mjs';
+import { DEFAULT_PROMPTED_KEYS, projectServerName, renderServers, selectedSecrets } from '../catalog.mjs';
 import { mergeServers, parse, stringify } from '../json.mjs';
 
 const INPUT_PREFIX = 'leanscope-';
-const inputId = (secret) => `${INPUT_PREFIX}${secret.id}`;
+// A project's token (`--name`) gets its own input, named after its server; the LLM keys are shared.
+const inputId = (secret, options) =>
+  options.name && secret.id === 'token'
+    ? `${projectServerName(options.name)}-token`
+    : `${INPUT_PREFIX}${secret.id}`;
 
 const keysFor = (options) =>
   options.keys ?? (options.secrets === 'env' ? undefined : DEFAULT_PROMPTED_KEYS);
@@ -22,17 +26,17 @@ export default {
   render(options) {
     const prompt = options.secrets !== 'env';
     const keys = keysFor(options);
-    const reference = prompt ? (s) => `\${input:${inputId(s)}}` : (s) => `\${env:${s.env}}`;
+    const reference = prompt ? (s) => `\${input:${inputId(s, options)}}` : (s) => `\${env:${s.env}}`;
     const servers = Object.fromEntries(
-      renderServers(reference, keys).map(({ name, url, headers }) => [
+      renderServers(reference, keys, options).map(({ name, url, headers }) => [
         name,
         { type: 'http', url, headers },
       ]),
     );
     const inputs = prompt
-      ? selectedSecrets(keys).map((s) => ({
+      ? selectedSecrets(keys, options).map((s) => ({
           type: 'promptString',
-          id: inputId(s),
+          id: inputId(s, options),
           description: `${s.label}. ${s.help}`,
           password: true,
         }))
@@ -42,15 +46,21 @@ export default {
 
   merge(text, { servers, inputs }, file) {
     const config = mergeServers(parse(text, file), 'servers', servers);
-    // Our inputs are replaced as a set (switching to env removes them); everyone else's stay.
-    const others = (config.inputs ?? []).filter((i) => !i.id?.startsWith(INPUT_PREFIX));
-    const nextInputs = [...others, ...inputs];
+    // Ours are rewritten; an older one of ours stays only while a server in the file still uses
+    // it (another project's token, a key the other set prompts for). Switching to env drops them.
+    // Everyone else's inputs stay as they are.
+    const used = JSON.stringify(config.servers);
+    const fresh = new Set(inputs.map((i) => i.id));
+    const kept = (config.inputs ?? []).filter(
+      (i) => !i.id?.startsWith(INPUT_PREFIX) || (!fresh.has(i.id) && used.includes(`\${input:${i.id}}`)),
+    );
+    const nextInputs = [...kept, ...inputs];
     if (nextInputs.length > 0) config.inputs = nextInputs;
     else delete config.inputs;
     return stringify(config);
   },
 
-  envSecrets: (options) => (options.secrets === 'env' ? selectedSecrets(keysFor(options)) : []),
+  envSecrets: (options) => (options.secrets === 'env' ? selectedSecrets(keysFor(options), options) : []),
 
   after: (options) =>
     (options.secrets === 'env'

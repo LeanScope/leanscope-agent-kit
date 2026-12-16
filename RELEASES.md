@@ -1,5 +1,22 @@
 # Release notes
 
+## 0.8.0 — 2026-12-16
+
+- **The quickstart no longer interrupts ordinary tasks.** It is for setting up and repairing the
+  connection only. When the LeanScope tools work, "summarize the personas" goes straight to work,
+  without the client question (issue #1).
+- **Several LeanScope projects side by side.** `--name <project> [--repository <id>]` sets up one
+  server per project, `leanscope-mcp-<project>`: the admin, graphql and agents tools in one,
+  bound to its repository. Its token is in a variable with the same name in capitals
+  (`LEANSCOPE_MCP_<PROJECT>`). Projects don't overwrite each other, also not in the user-level
+  Copilot config. The setup prints a `## LeanScope` section for the project's `AGENTS.md`.
+  Not yet for Claude Code.
+- **A token for the wrong repository is named as such.** `--check` and the skills report a
+  project/token mismatch instead of sending you through the setup again.
+- **Windows.** `--check` reads the Windows user environment instead of shell profiles. It gives a
+  PowerShell command that stores a token from a masked prompt, never on the command line, and the
+  Windows way to restart the client.
+
 ## 0.7.0 — 2026-12-04
 
 - **Production.** The kit now connects to `https://mcp.leanscope.ai` instead of the dev host, and

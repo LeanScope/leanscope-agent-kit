@@ -14,7 +14,7 @@ your keys in memory for a session and never stores them.
 
 | Skill | Your agent… |
 | --- | --- |
-| `leanscope-quickstart` | checks the connection, explains the pieces, picks the right skill |
+| `leanscope-quickstart` | sets up or repairs the connection, also for several projects; not needed while the tools work |
 | `model-a-choreo` | creates or changes a choreo: steps, personas, questions, branches, remembered answers |
 | `run-a-choreo` | starts a session, lets you answer it turn by turn, reads the transcript and the log |
 | `write-a-worker` | scaffolds an endpoint in your project that a step calls while the session runs |
@@ -155,8 +155,8 @@ or 0.3.1 with its root `mcp.json`): update it.
 
 ## 3. First steps
 
-Ask your agent: *"Set up LeanScope in this project."* If the servers already work, the quickstart
-skill just confirms your repository and moves on. Otherwise it first asks which
+Ask your agent: *"Set up LeanScope in this project."* Once the servers work, just ask for what you
+want: the agent goes straight to work, without setup questions. Otherwise it first asks which
 client you use (VS Code Local or Copilot session, Claude Code, Copilot CLI, Codex, Cursor), checks
 each server, connects the missing ones and tells you what it changed. It finds your repository from
 the token; it never asks for its id.
@@ -168,6 +168,22 @@ what to do next:
 ```sh
 npx -y github:leanscope/leanscope-agent-kit --check --clients <client>
 ```
+
+### Several LeanScope projects
+
+Each local project on its own LeanScope repository and token? Give each one its own server:
+
+```sh
+npx -y github:leanscope/leanscope-agent-kit --clients <client> --name huk-erfassung --repository 2514
+```
+
+This writes one server, `leanscope-mcp-huk-erfassung`, bound to repository 2514, with the admin,
+graphql and agents tools together. Its token goes into the variable with the same name in capitals,
+`LEANSCOPE_MCP_HUK_ERFASSUNG` (on Windows a user environment variable; VS Code *Local* sessions ask
+for it in a masked dialog instead). The next project with another `--name` gets its own server next
+to it. The setup prints a short `## LeanScope` section for the project's `AGENTS.md`: the server and
+repository to use, the variable name, and the rule to stop on a token for another repository.
+`--check --clients <client> --name <project>` tests it. Not yet available for Claude Code.
 
 Then, for example:
 

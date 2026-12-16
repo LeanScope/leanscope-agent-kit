@@ -18,7 +18,7 @@ export default {
 
   render: (options) =>
     Object.fromEntries(
-      renderServers(reference, options.keys).map(({ name, url, headers }) => [
+      renderServers(reference, options.keys, options).map(({ name, url, headers }) => [
         name,
         { type: 'http', url, headers, tools: ['*'] },
       ]),
@@ -26,7 +26,7 @@ export default {
 
   merge: (text, servers, file) => stringify(mergeServers(parse(text, file), 'mcpServers', servers)),
 
-  envSecrets: (options) => selectedSecrets(options.keys),
+  envSecrets: (options) => selectedSecrets(options.keys, options),
   after: () =>
     'Both read the variables from the environment they start in, and there is no input prompt. Copilot CLI: start it from a new terminal. VS Code: quit it completely (⌘Q; reopening it from the Dock is not enough), start it from a new terminal (`code .`), then open a new Copilot session.',
 };
