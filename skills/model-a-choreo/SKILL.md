@@ -1,12 +1,12 @@
 ---
 name: model-a-choreo
-description: Use when the user wants to create, extend or change a LeanScope choreo — its steps, the personas who speak, the questions it asks (facets), branches, remembered answers (Inventory), theme or model. Writes into the user's LeanScope repository through the `leanscope-graphql` MCP server.
+description: Use when the user wants to create, extend or change a LeanScope choreo — its steps, the personas who speak, the questions it asks (facets), branches, hubs and epics, gated options, scripted turns, remembered answers (Inventory), published queries, an app that opens it, theme or model. Writes into the user's LeanScope repository through the `leanscope-graphql` MCP server.
 ---
 
 # Model a choreo
 
 A choreo is data in the user's LeanScope repository: a **Scenario** with **ScenarioSteps**, the
-**Personas** who speak, and **resources** (questions, configuration, theme, workers) attached by
+**Personas** who speak, and **resources** (questions, configuration, theme, workers, queries) attached by
 **ResourceRelationships**. You write it with the `leanscope-graphql` MCP server; the hosted agent
 server runs it (skill `run-a-choreo`). Pass the repository id as `repositoryId` to every
 `leanscope-graphql` tool: the one the user named, otherwise the one `leanscope-quickstart` step 3
@@ -50,7 +50,11 @@ Read these before writing anything — they are short and they are the contract:
 - Write the English word "loop" into a step's `line` followed by an id — the engine treats that as a
   jump instruction.
 - Build a loop with a `successorRefs` entry pointing back or with `triggeringUserStoryRefs`. A loop is
-  the need's `revisitingScenarioStepRefs` (`concepts.md`, *Loops*).
+  the need's `revisitingScenarioStepRefs` (`concepts.md`, *Loops*). Only a hub step may be its own
+  successor (`concepts.md`, *Hubs and epics*).
+- Put a form on a choreo's last step: it is never asked. End with a closing step that asks nothing.
+- Name a published query after a screen, or leave it without a `key`; put `theme=`, a session token
+  or the retired App `name` into an app's address (`data-model.md`, *Published queries*, *Apps*).
 - Leave a human need without its input facet (a Message facet for free text), or phrase `userNeed` as
   an instruction or a label instead of a need ("Die Person möchte …").
 - Delete anything the user did not ask you to delete. Deleting is `{ _guid, action: "DELETE" }`,

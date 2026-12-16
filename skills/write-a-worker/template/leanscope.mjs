@@ -26,7 +26,7 @@ export async function readArguments(body, bearer) {
     `query WorkerArguments($repositoryId: Int!) {
        uxmData(repositoryId: $repositoryId) {
          resourceRelationships { _guid resourceRef parameterOverrides { parameterRef value } }
-         equipments { _guid parameters { _guid key value } }
+         resources { _guid parameters { _guid key value } }
        }
      }`,
     { repositoryId: context.repositoryId },
@@ -42,7 +42,7 @@ export async function readArguments(body, bearer) {
   );
 
   const keyOf = new Map();
-  for (const resource of data.uxmData.equipments) {
+  for (const resource of data.uxmData.resources) {
     if (!relationships.some((r) => r.resourceRef === resource._guid)) continue;
     for (const p of resource.parameters ?? []) {
       if (p._guid && p.key) keyOf.set(p._guid, p.key);

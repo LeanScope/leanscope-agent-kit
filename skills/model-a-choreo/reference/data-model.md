@@ -10,7 +10,7 @@ only works in a repository that contains it. **Check first**:
 
 ```graphql
 query { uxmData(repositoryId: <id>, guidFilter: ["f20aa3bd-0b1a-4770-89f1-bd3b5bd0fa61"]) {
-  equipments { _guid line parameters { _guid key value } } } }
+  resources { _guid line parameters { _guid key value } } } }
 ```
 
 If a type you need is missing, stop and tell the user: their repository needs it distributed.
@@ -22,7 +22,10 @@ If a type you need is missing, stop and tell the user: their repository needs it
 | 🍱 Inventory | `4b9b0347-8cfa-4cb2-a185-7516ab10f566` | remembered answers |
 | ⚙️ Config | `8bf480b7-3eb1-490f-82e9-e41d8ceaf08d` | start / transition behaviour |
 | 🦾 Worker | `dbf0ecbb-1e96-4644-9d90-a6c5930b7e5b` | call your code |
-| ❓ Query | `563e5a6f-4d97-4108-a4b0-3bdb1afd0fe5` | options for a picker |
+| ❓ Repository Query | `563e5a6f-4d97-4108-a4b0-3bdb1afd0fe5` | a published read: options for a picker, or an app's data (*Published queries*) |
+| 🚦 Precondition | `5a7d037c-f08b-4e7a-91e0-a3f605e87d42` | keeps a choice option disabled until a facet is answered |
+| 📜 Scripted Model | `d91232ac-8639-4eb5-8806-9eb08d0029ad` | a turn that says a fixed text, without a language model |
+| 📱 Custom Agentic Session App | `69fff89d-52b5-40ed-ab47-b51b84a0938e` | an app: a choreo users open by its address (*Apps*) |
 | 🎨 Theme | `326174a1-fb9e-4241-8d4a-f9bac7710279` | look of a session |
 | 💬 Language Model | `1f484f64-5692-4af3-8b82-49ed91dd0036` | the model personas think with |
 | 🎙 Realtime Model | `87551594-f7f5-4e55-8ded-fc4a0deedacb` | live voice calls |
@@ -72,13 +75,14 @@ Leave `actorSymbolRef` empty: the scenario's lead persona speaks. Do not write `
 | `actorRef` | a persona `_guid` (an AI participant) — or **omit it** for the human |
 | `userNeed` | the need, phrased as one: "Die Person möchte …" / "The user wants to …" — also for a choice option |
 | `revisitingScenarioStepRefs` | the loop: steps that ask this need again, then continue one step past its origin (`concepts.md`, *Loops*) |
+| `solvedScenarioRef` | an **epic**: the choreo that refines this need (another scenario). Picking the need continues the session into it (`concepts.md`, *Hubs and epics*) |
 
 A **human need always gets an input facet** attached (`ownerRef` = the need, no predicate). For free
 text that is a Message facet — see below.
 
 ## Facets — questions and outputs
 
-A facet is a resource (`equipments`, `parameters: []`) plus its kind binding
+A facet is a resource (`line`, `parameters: []`) plus its kind binding
 `facet --IS--> f20aa3bd-…` whose `parameterOverrides` hold its keywords. Every keyword is addressed by
 the **parameter guid** the Facet type declares; values are strings.
 
@@ -110,8 +114,8 @@ is `message` (set in its `IS` binding's `parameterOverrides`, or in older reposi
 the scenario for questions asked before the first step), `resourceRef` = the facet, no predicate.
 Overrides on that attaching edge vary the facet for this use only (e.g. a different `key`).
 
-**Options with labels and portraits** come from a ❓Query (`facet --REFERENCES--> query`): advanced —
-read the repository's existing query resources and copy their pattern.
+**Options from data** (labels, portraits, the rows of another list) come from a ❓Query:
+`facet --REFERENCES--> query`. See *Published queries*.
 
 ## Inventory
 
@@ -125,6 +129,91 @@ Only declared questions are kept across sessions. Mode: override `slotFillingMod
 (`aaf05ea1-f768-46d8-b54e-9a466ededc0b`) on the Inventory's `IS` binding — `overwrite` (default: keep
 the latest, pre-fill) or `collect` (keep every session's answer, never pre-fill). Stored answers are
 written by sessions; do not hand-write them unless the user wants a pre-filled value.
+
+## Published queries
+
+A ❓Query is a GraphQL document stored as data. A session runs it by its `_guid` and never sends its
+own document, so the author decides what a session (or an app) may read.
+
+```
+query    --IS-->         563e5a6f-…  (❓Repository Query)   overrides: key, targetRepository
+query    --HAS-->        facet       readOnly = "false"     one per GraphQL variable (its `key` = the variable)
+query    --HAS-->        facet       readOnly = "true"      the row type; its `key` = the list's name in the answer
+row facet --HAS-->       child facets                       the row's fields
+choreo   --REFERENCES--> query       (or a bundle that HAS several queries)   makes it readable
+```
+
+- **The document** is the query resource's `description`: one fenced ` ```graphql ` block, with a
+  sentence above it saying what it returns. Declare `$repositoryId: Int!`; the server always fills
+  it.
+- **Name it after the data it reads** (`❓Steps of a scenario`, key `recording-steps`), never after
+  a screen: another client may build another UI on the same query.
+- **`key`** (`edbbd4f4-58a5-4de3-b0a3-1bb77f237287`, on the `IS` edge, or on the bundle's `HAS` edge)
+  is how an app finds the query among the session's linked resources. Without a `key` or a
+  `customId` it is listed with an empty key, and an app cannot find it.
+- **`targetRepository`** (`dda81c2e-c46a-49fe-a1fe-2f5a1b27572b`): `choreo` (default) reads the
+  choreo's repository; `session` reads the repository the session is recorded in.
+- **Read shape for speed:** relationships of many owners as one root list
+  (`resourceRelationships(where: { ownerRef: { in: $owners } })`), never nested under each step;
+  their targets once by `_guid: { in: $guids }`. Split a large read into several small queries.
+- **A bundle**: one resource that `HAS` several queries, attached once. Only members that are
+  Queries become readable, and nothing below them.
+- **A picker from a query**: the input facet `REFERENCES` the query. The row's child facets fill the
+  options: `format = uuid` → the submitted value, a plain `string` → the label,
+  `contentMediaType = image/*` → the image, `format = date-time` → a second line.
+- **A variable bound to an Inventory**: the variable facet `REFERENCES` a 🍱 Inventory (mode
+  `overwrite`). The server fills it with the entity references that Inventory keeps under the
+  variable's `key`, on every run; a caller cannot set it. That is how a picker offers only what
+  another choreo kept (e.g. the recordings an editor released). Nothing kept → an empty list, and
+  the picker stays a picker with one disabled option.
+
+## Hubs: epics, preconditions, scripted turns
+
+```
+hub step H   successorRefs = [H], predecessorRefs = [H]       the hub asks again after each task
+need N       originScenarioStepRef = H, no actorRef, solvedScenarioRef = task choreo T
+need N --REFERENCES--> precondition P                         optional: N is disabled until …
+P      --IS-->         5a7d037c-…  (🚦 Precondition)
+P      --REFERENCES--> facet F                               … the session has answered F
+choreo or step --REFERENCES--> scripted model S               override text (6408f131-fc90-4be3-99c2-0d6ab746a672)
+S      --IS-->         d91232ac-…  (📜 Scripted Model)
+```
+
+- Several preconditions on one need are ANDed. `state` (`5872e0ad-c634-45a6-a0e9-a7f09c4daeb5`) is
+  `answered`, the default and the only state.
+- A 📜 Scripted Model attached to the scenario scripts every step; attached to a step, only that
+  step. The turn says the attaching edge's `text`, else the step's `line` **verbatim**, so write
+  that `line` as the words to say, not as an instruction.
+- A task choreo is an ordinary choreo; reaching its last step returns the session to the hub. **A
+  step that asks something needs a successor** (a form on a last step is never asked), so end a task
+  with a closing step (empty `line`) after the step that asks, e.g. a boolean `back` facet a client
+  submits to leave the task.
+
+## Apps
+
+An app is a resource that `IS` 📱 Custom Agentic Session App (`69fff89d-…`). Users open it by its
+address; the server starts or resumes a session of its entry choreo. Values are overrides on that
+`IS` edge:
+
+| Parameter | Guid | Value |
+| --- | --- | --- |
+| `choreoScenarioGuid` | `39357c06-57cb-4c56-ae66-bcc09fe6ac96` | the entry choreo (required), in the app's repository |
+| `openIn` | `1ec22e84-d70f-4bc9-a985-439143797b7e` | `tab` (default) or `embedded` |
+| `sessionScope` | `c12fb178-8cc2-4d73-9b6d-fad1daa3f9d2` | `fresh` (default): every launch is a new session; `account`: one session per signed-in user, resumed on every launch |
+| `sessionIdleTimeoutInMinutes` | `c94dc763-068a-4437-a053-20e0f9417e15` | end the session this long after the latest launch (the record stays; the next launch resumes it); empty or `0` = never |
+
+- The app's **title** is its `line`; its **name on URLs** is its `customId` (lowercase words with
+  `-`, e.g. `reviews`); without one, its `_guid` is used. There is no `name` parameter any more.
+- **Give the choreos a `customId` too** (`main`, `play-recording`): a launch can name a task by it,
+  and the address shows it. A customId only has to be unique among the choreos the app can run.
+- **The page** is the `--uiBaseUrl` (`007cf18d-0ddd-42dc-8f6a-b9fbef5c9457`) of the theme the entry
+  choreo references, as an override on that theme edge, used verbatim. The server adds the address:
+  `<uiBaseUrl>?repo=<id>&app=<app ref>&choreo=<running choreo ref>&sessionToken=…`. Without a
+  theme `uiBaseUrl` the app opens in the agent server's own UI. Never put `theme=` on a URL: a
+  session wears the theme it is bound to.
+- `POST /api/v1/apps/<app ref>/launch` `{ repositoryId, overrides: { choreo: <ref> } }` launches it,
+  optionally straight into a task the entry offers as an epic. The kit authors apps; it does not
+  launch them (`run-a-choreo` runs the entry choreo directly).
 
 ## Config
 
@@ -162,7 +251,7 @@ a second write corrects the first instead of adding a copy.
 | Gemini 3.8 Flash-Lite TTS | `f74e8dac-1ee2-5880-9d58-3fe1ad1a11d1` | 📣 Speech Synthesis Model | `0744d9d2-aaa1-52eb-9e57-c537ee45f5c1` | `gemini-3.8-flash-lite-tts` |
 | Gemini 3.5 Transcribe | `551236be-b79e-50d2-a849-aa6cffe6d514` | ✍️ Speech Recognition Model | `68cefc24-fe1a-5d94-96ab-75d3bf534e87` | `gemini-3.5-transcribe` |
 
-Each model is an equipment with only `_guid` and `line`, plus one relationship: `ownerRef` = the
+Each model is a resource with only `_guid` and `line`, plus one relationship: `ownerRef` = the
 model, `resourceRef` = its type's guid (table above), `predicate: "IS"`, `parameterOverrides`
 vendor = `Google` and key = the model id. Write the overrides complete: keep any overrides already
 on an existing edge. Create only the models the choreo needs. Before writing, check that the

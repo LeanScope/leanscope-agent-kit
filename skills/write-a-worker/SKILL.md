@@ -49,7 +49,7 @@ Keep the path hard to guess (`WORKER_PATH`): anyone who knows the URL can call i
 Pass the repository id as `repositoryId` to every `leanscope-graphql` tool: the one the user
 named, otherwise the one `leanscope-quickstart` step 3 found.
 
-1. A worker resource `W` (equipment) whose `parameters` declare its arguments — each
+1. A worker resource `W` (written under the input key `equipments`, see write rule 12) whose `parameters` declare its arguments — each
    `{ _guid: <new UUID>, key: "<argument>", value: "<what it means>" }`.
 2. Its kind binding `W --IS--> dbf0ecbb-1e96-4644-9d90-a6c5930b7e5b` with `parameterOverrides`:
    `90c5e634-f36a-4b29-8676-a9ecd8db4a83` (workersDispatcherUrl) = the public URL; optionally

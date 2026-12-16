@@ -25,3 +25,10 @@ The LeanScope API will let you destroy data. These rules keep it from happening.
 10. **Delete** only on request: `{ _guid, action: "DELETE" }` — relationships first, then resources,
     then steps and user stories, then the scenario. Nothing cascades.
 11. **Read back after writing.** A write the backend accepted is not proof it was stored.
+12. **Resources: read `resources`, write `equipments`.** Every read uses the list `resources`
+    (`equipments` is deprecated there). Every write in these skills uses `inputMode: "references"`
+    (refs are `_guid`s), and there a resource must go under the input key `equipments`: under
+    `resources` the backend stores nothing and reports no error (`resourcesMutated: null`, outcome
+    `indeterminate`). It is the same entity; "equipment" is only the old wire name. (In
+    `inputMode: "resolved"` a `resources` write is stored, but its result still reads `null`; only a
+    read-back tells.) Checked by apply and read-back on 2026-12-16.

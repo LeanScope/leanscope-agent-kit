@@ -46,6 +46,7 @@ lead, with no human input. Several of them make a panel.
   the successors' `triggeringUserStoryRefs`.
 - `triggeringUserStoryRefs` is for **forward branches only**. Never use it, or a `successorRefs` entry
   that points back to an earlier step, to build a loop.
+  The one exception is a **hub** step that is its own successor (see *Hubs and epics*).
 
 ## Loops — authored on the need
 
@@ -72,6 +73,54 @@ O  "Stelle dich vor und frage, worüber die Person sprechen möchte."
 R  "Gehe auf die Nachricht der Person ein und stelle eine Rückfrage."   (no successors)
    └─► after the answer to N: back to R (the step after O) — every round
 ```
+
+## Hubs and epics — one session, several choreos
+
+A need can be too big to answer in one turn. Give it its own choreo: `solvedScenarioRef` = that
+choreo. The need is then an **epic**. Picking it continues the **same session** into the other
+choreo; when that choreo reaches its last step, the session comes back after the step that raised
+the epic. No new session, no new token, and the answers so far stay with the session.
+
+A **hub** is a step that offers several epics and asks again after each one:
+
+```
+H  "Was möchtest du tun?"          successorRefs = [H], predecessorRefs = [H]
+   N1: "Die Person möchte eine Aufnahme auswählen"   solvedScenarioRef = 📂 pick
+   N2: "Die Person möchte die Aufnahme anhören"      solvedScenarioRef = ▶️ play   (gated)
+   N3: "Die Person möchte die Aufnahme kommentieren" solvedScenarioRef = 🗒️ comment (gated)
+```
+
+- Several epics on a step → the human picks one (a choice). Exactly one → it is entered without
+  asking.
+- Epics nest: a task choreo may raise epics of its own.
+- Every task choreo ends with a step that asks nothing (see `data-model.md`, *Hubs*).
+- An app (`data-model.md`, *Apps*) usually has a hub as its entry choreo. Then the app is one
+  session per user, and the address names the task that is running.
+
+## Gating options — 🚦 Preconditions
+
+An option may wait for an earlier answer. The need `REFERENCES` a 🚦 Precondition, which
+`REFERENCES` a facet. Until the session has answered that facet, the option is offered **disabled**,
+and picking it anyway asks again. When gating leaves exactly one epic open, it is entered without
+asking. Typical use: "play" and "comment" wait until a recording is picked.
+
+## Turns without a model — 📜 Scripted Model
+
+Attach a 📜 Scripted Model to the scenario (every step) or to one step, and that turn says a fixed
+text instead of asking a language model: the attaching edge's `text`, else the step's `line`
+word for word. A scripted choice lists its options without a model call. This is faster and always
+worded the same: use it for hubs, menus and fixed instructions. A free-text reply to a scripted
+choice is still matched to an option: by label first, then by a 🎯 Decision Model if one is
+attached, else by a language model.
+
+## Options from data — pickers fed by a query
+
+A question whose options are rows of data (the personas of the repository, the recordings an editor
+released) points at a published ❓Query (`facet --REFERENCES--> query`). The query's row facet
+decides which field becomes the value, the label, the image and a second line. A query variable can
+be **bound to an Inventory**, so a picker offers exactly what another choreo kept. See
+`data-model.md`, *Published queries*. The same published queries are what an app reads while its
+session runs.
 
 ## Remembering answers — the 🍱 Inventory
 

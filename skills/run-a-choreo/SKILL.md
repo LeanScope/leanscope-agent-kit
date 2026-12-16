@@ -33,7 +33,16 @@ loop:
 ```
 
 - Give the user the `uiUrl` right after starting: they can watch the session in a browser, hear
-  voices, and see the theme. Your turn-by-turn loop and the browser are the same session.
+  voices, and see the theme. Your turn-by-turn loop and the browser are the same session. It
+  carries the session token, so treat it like a password; the page removes the token from the
+  address bar when it loads. It has no `theme=`: the session wears the theme its choreo is bound to.
+  If that theme sets a `--uiBaseUrl` (an app's own page), `uiUrl` points there instead of the agent
+  server's UI, and the page may be a local dev server the user has to run.
+- **Hubs.** At a hub step the question is a choice of tasks (`oneOf`). An option with
+  `disabled: true` cannot be picked yet (a 🚦 precondition is unmet): sending it gets the same
+  question again. Picking a task continues the same session into the task's choreo (an epic), and
+  when the task ends you are back at the hub. A hub asks again after every task, so a hub choreo
+  never ends by itself: stop deliberately once you have tested what you wanted.
 - **Answering.** `step.question` is what the session said; `step.schema` is the JSON Schema of the
   answer; `step.fieldKeys` are its keys; `step.required` must be present; `step.prefill` holds
   values the session already knows. Send `data` as one JSON object matching the schema — e.g.
@@ -58,4 +67,4 @@ loop:
 ## Verify
 
 Before you report success: the session reached `ended` with `endReason: terminal`, or you stopped
-deliberately; and you can name each question asked and the answer given.
+deliberately (always the case for a hub); and you can name each question asked and the answer given.

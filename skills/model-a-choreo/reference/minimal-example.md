@@ -9,7 +9,7 @@ Optionally find an existing language model and Config to attach.
 ## Mutation 1 — persona, facet, scenario
 
 - Persona `P`: `name: "Host"`, `instructions: "Warm, brief, never more than two sentences."`
-- Resource (equipment) `F`: `line: "Your name"`, `parameters: []`
+- Resource `F` (written under `equipments`, write rule 12): `line: "Your name"`, `parameters: []`
 - Scenario `C`: `title: "Name check"`, `type: Choreo`, `primaryActorRef: P`
 
 ## Mutation 2 — steps
