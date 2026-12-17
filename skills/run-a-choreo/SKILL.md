@@ -12,7 +12,7 @@ the `leanscope-agents` MCP server — as the user, on the user's own LLM keys.
 ## Before you start
 
 1. The session tools are there: `session_start` on `leanscope-agents`, or on the project's own
-   server when its `AGENTS.md` names one under `## LeanScope` (`leanscope-mcp-<project>`). Then
+   server when its `AGENTS.md` names one under `## LeanScope` (`leanscope-<repository>-<repositoryId>`). Then
    go straight on. If they are missing, or the token is rejected, run the `leanscope-quickstart`
    skill first.
 2. You know the choreo's `_guid` (the scenario to run). If the user does not, find it with the

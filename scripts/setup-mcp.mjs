@@ -4,8 +4,8 @@
 //   npx -y github:leanscope/leanscope-agent-kit --clients <ids> [options]     (no clone needed)
 //   node scripts/setup-mcp.mjs --clients <ids> [--project <dir>] [--secrets prompt|env]
 //                              [--keys openai,anthropic,mistral,google,elevenlabs,typesafe] [--dry-run]
-//                              [--name <project> [--repository <id>]]
-//   node scripts/setup-mcp.mjs --check --clients <id> [--name <project>]   (diagnose, writes nothing)
+//                              [--name <repository> --repository <id>]
+//   node scripts/setup-mcp.mjs --check --clients <id> [--repository <id>]   (diagnose, writes nothing)
 //   node scripts/setup-mcp.mjs --clean-root [--dry-run]     (tidy a workspace-root .mcp.json)
 //
 //   --project  the user's project. Default: the current directory.
@@ -27,13 +27,16 @@
 //   --clean-root  removes only the leanscope-* servers and inputs from the workspace-root
 //              `.mcp.json` (which the kit never writes) and deletes the file if nothing is left.
 //              Honors --dry-run.
-//   --name     a project's own server, for people with several LeanScope repositories: ONE server
-//              `leanscope-mcp-<project>` (the MCP root channel: admin, graphql and agents together)
-//              whose token is in its own variable, the server name in capitals:
-//              `leanscope-mcp-huk-erfassung` → LEANSCOPE_MCP_HUK_ERFASSUNG (VS Code Local sessions
-//              prompt for it instead). Other projects' servers are kept. Not for claude-code.
-//   --repository  binds that server to one repository (`/mcp/<id>`): no tool takes a repositoryId,
-//              and a token for another repository fails instead of reading the wrong one.
+//   --name     the repository's name, for a server of its own (people with several LeanScope
+//              repositories): ONE server (the MCP root channel: admin, graphql and agents
+//              together), named as in LeanScope classic's MCP installation instructions:
+//              `leanscope-<repository>-<id>`, at most 64 characters (the name part is cut). Its token is in LEANSCOPE_MCP_TOKEN_<id>
+//              (VS Code Local sessions prompt for it instead). The full server name copied from
+//              LeanScope classic works as --name too. Needs --repository. Other repositories'
+//              servers are kept; an entry for the same repository is replaced. Not for claude-code.
+//   --repository  the repository the server is bound to (`/mcp/<id>`): no tool takes a
+//              repositoryId, and a token for another repository fails instead of reading the wrong
+//              one. With --check alone, it finds that repository's server in the client's file.
 //   --keys     which optional LLM keys to wire up. Default: openai when prompting (every key is
 //              its own dialog), all of them for env.
 //
@@ -48,7 +51,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PROJECT_NAME, SECRETS, projectServerName, projectTokenEnv } from './setup-mcp/catalog.mjs';
+import { REPOSITORY_NAME, SECRETS, repositoryServerName, repositorySlug, repositoryTokenEnv } from './setup-mcp/catalog.mjs';
 import { check } from './setup-mcp/check.mjs';
 import { CLIENTS } from './setup-mcp/clients/index.mjs';
 import { inspect, isEmptyConfig, isOurs } from './setup-mcp/inspect.mjs';
@@ -86,17 +89,18 @@ const unknownKeys = (options.keys ?? []).filter((k) => !SECRETS.some((s) => s.id
 if (unknownKeys.length > 0) {
   fail(`unknown --keys ${unknownKeys.join(', ')} — use openai, anthropic, mistral, google, elevenlabs, typesafe`);
 }
-if (options.name !== undefined && !PROJECT_NAME.test(options.name)) {
+const checking = args.includes('--check');
+if (options.repositoryId !== undefined && (!Number.isSafeInteger(options.repositoryId) || options.repositoryId <= 0)) {
+  fail(`--repository must be a positive whole number (the LeanScope repository id)`);
+} else if (options.name !== undefined && options.repositoryId === undefined) {
+  fail('--name needs --repository <id>: the server and its token variable are named after the repository');
+} else if (options.repositoryId !== undefined && options.name === undefined && !checking) {
+  fail('--repository needs --name <repository>: the server is named leanscope-<repository>-<id>');
+}
+if (options.name !== undefined && !REPOSITORY_NAME.test(repositorySlug(options.name, options.repositoryId))) {
   fail(`--name must be lowercase letters, digits and single hyphens (e.g. huk-erfassung), not "${options.name}"`);
 }
-if (options.repositoryId !== undefined) {
-  if (!Number.isSafeInteger(options.repositoryId) || options.repositoryId <= 0) {
-    fail(`--repository must be a positive whole number (the LeanScope repository id)`);
-  } else if (!options.name) {
-    fail('--repository needs --name: it binds a project server');
-  }
-}
-if (options.name && clientIds.some((id) => id === 'claude-code' || id === 'claude-plugin')) {
+if ((options.name || options.repositoryId) && clientIds.some((id) => id === 'claude-code' || id === 'claude-plugin')) {
   fail(
     '--name is not available for Claude Code yet: its plugin brings one set of servers with one token. ' +
       'Use it with vscode, copilot-cli, cursor or codex.',
@@ -151,25 +155,20 @@ for (const { client, file, secret } of missing) {
 // Read-only: report leanscope-* servers that would load twice or name a secret wrongly.
 for (const warning of inspect(context, clientIds)) console.warn(`\n! ${warning}`);
 if (notes.length > 0) console.log(`\n${notes.join('\n')}`);
-if (options.name && !failed && !dryRun) console.log(`\n${projectNote(options)}`);
+if (options.name && !failed && !dryRun) console.log(`\n${repositoryNote(options)}`);
 process.exit(failed ? 1 : 0);
 
-/** A section for the project's AGENTS.md: identifiers and procedure, never a secret. */
-function projectNote({ name, repositoryId }) {
-  const server = projectServerName(name);
-  const repo = repositoryId === undefined ? '' : ` (repository ${repositoryId})`;
-  const check =
-    repositoryId === undefined
-      ? `- Before reading or writing, call \`get_credential_permissions\` on that server and use the repository it names.`
-      : `- Before reading or writing, call \`get_credential_permissions\` on that server. If its\n` +
-        `  \`repositoryIds\` lacks ${repositoryId}, stop and report a project/token mismatch: don't set up again.`;
+/** A section for the local project's AGENTS.md: identifiers and procedure, never a secret. */
+function repositoryNote(options) {
+  const { repositoryId } = options;
   return [
     'Suggested section for this project\'s AGENTS.md (names only, no secret):',
     '',
     '## LeanScope',
-    `- MCP server: \`${server}\`${repo}. Use only this one for this project.`,
-    `- Token variable: \`${projectTokenEnv(name)}\` (the name only; the value never goes here)`,
-    check,
+    `- MCP server: \`${repositoryServerName(options)}\` (repository ${repositoryId}). Use only this one in this project.`,
+    `- Token variable: \`${repositoryTokenEnv(repositoryId)}\` (the name only; the value never goes here)`,
+    `- Before reading or writing, call \`get_credential_permissions\` on that server. If its\n` +
+      `  \`repositoryIds\` lacks ${repositoryId}, stop and report a repository/token mismatch: don't set up again.`,
   ].join('\n');
 }
 

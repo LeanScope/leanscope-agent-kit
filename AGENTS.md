@@ -9,20 +9,21 @@ when the user asks to set up or connect LeanScope, or when a LeanScope tool is m
 
 | Skill | When |
 | --- | --- |
-| `skills/leanscope-quickstart` | setup, several LeanScope projects, connection problems; not for ordinary tasks while the tools work |
+| `skills/leanscope-quickstart` | setup, several LeanScope repositories, connection problems; not for ordinary tasks while the tools work |
 | `skills/model-a-choreo` | create or change a choreo |
 | `skills/run-a-choreo` | run, test or debug a choreo |
 | `skills/write-a-worker` | let a step call the user's code |
 
 Three MCP servers: `leanscope-admin` (which repository the token names), `leanscope-graphql`
 (read/write the repository) and `leanscope-agents` (run sessions). A project set up with `--name`
-has one server instead, `leanscope-mcp-<project>`, that offers all three. Its `## LeanScope`
+has one server instead, `leanscope-<repository>-<repositoryId>` (named as in LeanScope classic's MCP
+installation instructions), that offers all three. Its `## LeanScope`
 section in the project's `AGENTS.md` names it: then use only that one.
 
 Rules that always apply:
 
 - Never ask for, accept, print or write a token or API key. They come from the user's environment
-  (`.env.example` lists the exact names, plus the `LEANSCOPE_MCP_<PROJECT>` that `--name` derives;
+  (`.env.example` lists the exact names, plus a repository server's `LEANSCOPE_MCP_TOKEN_<repositoryId>`;
   never invent others) through the MCP configuration.
 - Never read a file that may hold one (`~/.zshrc`, `~/.bashrc`, `.env`, …), and never tell the user
   to open such a file in VS Code: an open file goes to the chat as context. `--check` looks for you.
@@ -35,7 +36,7 @@ Rules that always apply:
 - The repository id: the one the user names wins; then the project's `## LeanScope` note;
   otherwise ask `get_credential_permissions`. Never ask the user for it: if `leanscope-admin`
   rejects the token, fix the token. A token that reaches another repository than the project
-  expects is a project/token mismatch: report it, don't set up again, and don't query.
+  expects is a repository/token mismatch: report it, don't set up again, and don't query.
 - Diagnose with `scripts/setup-mcp.mjs --check` yourself; hand the user one command or link, not
   a path to go and look at.
 - Never send `action: "UPDATE"` to the LeanScope API; omit `action` (see

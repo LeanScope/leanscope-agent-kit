@@ -10,7 +10,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { MARKETPLACE, MCP_HOST, PLUGIN, secret, serversFor, url } from './catalog.mjs';
+import { MARKETPLACE, MCP_HOST, MCP_HOST_ALIASES, PLUGIN, repositoryOfServer, secret, serversFor, url } from './catalog.mjs';
 import { leanscopeEntries } from './inspect.mjs';
 
 const PROFILES = ['.zshenv', '.zshrc', '.zprofile', '.bashrc', '.bash_profile', '.profile'];
@@ -56,16 +56,23 @@ export async function check(context, client, options, deps = {}) {
   let ok = true;
   const say = (mark, text) => lines.push(`${mark} ${text}`);
   const setup = join(context.kit, 'scripts', 'setup-mcp.mjs');
-  const project = options.name ? ` --name ${options.name}` : '';
-
-  const TOKEN = secret('token', options);
-  const servers = serversFor(options);
-  // The server that answers `get_credential_permissions`: admin, or the project's root server.
-  const probed = servers.find((s) => s.name === 'leanscope-admin') ?? servers[0];
 
   // 1. The config file.
   const file = client.target(context);
   const text = existsSync(file) ? readFileSync(file, 'utf8') : undefined;
+
+  // `--repository` without `--name`: that repository's server as the file names it (e.g. copied
+  // from LeanScope classic), else a placeholder, so the steps below still name its token.
+  if (options.repositoryId !== undefined && !options.name) {
+    const found = registeredServers(client.id, text, []).find((n) => repositoryOfServer(n) === options.repositoryId);
+    options = { ...options, name: found ?? '<repository>' };
+  }
+  const project = options.name ? ` --name ${options.name} --repository ${options.repositoryId}` : '';
+
+  const TOKEN = secret('token', options);
+  const servers = serversFor(options);
+  // The server that answers `get_credential_permissions`: admin, or the repository's root server.
+  const probed = servers.find((s) => s.name === 'leanscope-admin') ?? servers[0];
   const registered = registeredServers(client.id, text, servers);
   const allThere = servers.every((s) => registered.includes(s.name));
   if (text === undefined) {
@@ -93,8 +100,8 @@ export async function check(context, client, options, deps = {}) {
     say('✗', `${client.name}: ${file} lacks ${missing.join(', ')}.`);
     next.push(`run the setup: node ${setup} --clients ${client.id}${project}`);
   }
-  // The repository a project server is bound to: the one named now, else the one in its URL.
-  const bound = options.name ? options.repositoryId ?? boundRepository(text, probed.name) : undefined;
+  // The repository a repository server is bound to.
+  const bound = options.name ? options.repositoryId : undefined;
 
   // 2. The secrets. Only clients that read the environment depend on them. Where they are kept:
   //    on Windows the user environment, elsewhere an `export` line in a shell profile.
@@ -167,7 +174,7 @@ export async function check(context, client, options, deps = {}) {
     const result = await probe(deps.probeUrl ?? url(probed), token, doFetch, probed.name);
     const which = fromStore ? `the token in ${tokenStored[0]}` : 'that token';
     if (result.ok && bound !== undefined && !result.ids.includes(bound)) {
-      // Accepted, but for another repository: a project/token mismatch, not a setup problem.
+      // Accepted, but for another repository: a repository/token mismatch, not a setup problem.
       ok = false;
       say(
         '✗',
@@ -182,11 +189,6 @@ export async function check(context, client, options, deps = {}) {
     } else {
       say(result.ok ? '✓' : '✗', `${probed.name} with ${which}: ${result.text}`);
       if (!result.ok) ok = false;
-      if (result.ok && options.name && bound === undefined && result.ids.length === 1) {
-        lines.push(
-          `  ${probed.name} isn't bound to a repository. To bind it to ${result.ids[0]} (no repositoryId in the tools, and a wrong token fails instead of reading another repository): node ${setup} --clients ${client.id}${project} --repository ${result.ids[0]}`,
-        );
-      }
     }
     if (result.rejected) {
       next.push(
@@ -214,19 +216,10 @@ export async function check(context, client, options, deps = {}) {
   return { ok, lines: lines.map((l) => l.replaceAll('<project>', context.project)) };
 }
 
-/** The repository id in the URL of `serverName`'s entry (`…/mcp/<id>`), or undefined. */
-function boundRepository(text, serverName) {
-  if (!text) return undefined;
-  const at = text.indexOf(serverName);
-  if (at < 0) return undefined;
-  const match = text.slice(at).match(/https?:\/\/[^"\s]*?\/mcp(?:\/(\d+))?(?=["\s])/);
-  return match?.[1] === undefined ? undefined : Number(match[1]);
-}
-
 /** The LeanScope MCP hosts in a client's file other than the catalog's (e.g. the old dev host). */
 function staleHosts(text) {
   const hosts = [...text.matchAll(/https:\/\/[a-z0-9.-]*\.leanscope\.ai(?=\/mcp\/)/g)].map((m) => m[0]);
-  return [...new Set(hosts)].filter((h) => h !== MCP_HOST);
+  return [...new Set(hosts)].filter((h) => h !== MCP_HOST && !MCP_HOST_ALIASES.includes(h));
 }
 
 /** The leanscope-* servers (or, for Claude Code, the enabled plugin) a client's file registers. */
@@ -240,7 +233,8 @@ function registeredServers(clientId, text, servers) {
     }
   }
   if (clientId === 'codex') {
-    return servers.map((s) => s.name).filter((n) => text.includes(`[mcp_servers.${n}]`));
+    const names = [...text.matchAll(/^\[mcp_servers\.(leanscope-[a-z0-9-]+)\]$/gm)].map((m) => m[1]);
+    return names.filter((n) => servers.some((s) => s.name === n) || repositoryOfServer(n) !== undefined);
   }
   return leanscopeEntries(text).map((e) => e.name);
 }
@@ -299,7 +293,7 @@ function defaultProfile(home, env) {
 
 /**
  * Ask the server which repositories the token reaches: MCP `initialize`, then `tools/call`
- * `get_credential_permissions` (leanscope-admin, or a project's root server).
+ * `get_credential_permissions` (leanscope-admin, or a repository's root server).
  * Returns { ok, rejected, ids, text }. Never puts the token or the raw answer into `text`.
  */
 export async function probe(endpoint, token, doFetch = globalThis.fetch, serverName = 'leanscope-admin') {

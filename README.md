@@ -14,7 +14,7 @@ your keys in memory for a session and never stores them.
 
 | Skill | Your agent… |
 | --- | --- |
-| `leanscope-quickstart` | sets up or repairs the connection, also for several projects; not needed while the tools work |
+| `leanscope-quickstart` | sets up or repairs the connection, also for several repositories; not needed while the tools work |
 | `model-a-choreo` | creates or changes a choreo: steps, personas, questions, branches, remembered answers |
 | `run-a-choreo` | starts a session, lets you answer it turn by turn, reads the transcript and the log |
 | `write-a-worker` | scaffolds an endpoint in your project that a step calls while the session runs |
@@ -169,21 +169,25 @@ what to do next:
 npx -y github:leanscope/leanscope-agent-kit --check --clients <client>
 ```
 
-### Several LeanScope projects
+### Several LeanScope repositories
 
-Each local project on its own LeanScope repository and token? Give each one its own server:
+Working with several LeanScope repositories, each with its own token? Give each repository its own
+server, with the repository's name and id:
 
 ```sh
 npx -y github:leanscope/leanscope-agent-kit --clients <client> --name huk-erfassung --repository 2514
 ```
 
-This writes one server, `leanscope-mcp-huk-erfassung`, bound to repository 2514, with the admin,
-graphql and agents tools together. Its token goes into the variable with the same name in capitals,
-`LEANSCOPE_MCP_HUK_ERFASSUNG` (on Windows a user environment variable; VS Code *Local* sessions ask
-for it in a masked dialog instead). The next project with another `--name` gets its own server next
-to it. The setup prints a short `## LeanScope` section for the project's `AGENTS.md`: the server and
-repository to use, the variable name, and the rule to stop on a token for another repository.
-`--check --clients <client> --name <project>` tests it. Not yet available for Claude Code.
+This writes one server, `leanscope-huk-erfassung-2514`, bound to repository 2514, with the admin,
+graphql and agents tools together. Its token goes into `LEANSCOPE_MCP_TOKEN_2514` (on Windows a user
+environment variable; VS Code *Local* sessions ask for it in a masked dialog instead). These are the
+names LeanScope classic's MCP installation instructions use: server `leanscope-<repository>-<id>`, at
+most 64 characters, token `LEANSCOPE_MCP_TOKEN_<id>`. An entry copied from there is the same server.
+The setup replaces it, and the server name copied from there works as `--name` too. Each repository
+gets its own server next to the others. The setup prints a short `## LeanScope` section for the
+project's `AGENTS.md`: the server and repository to use, the variable name, and the rule to stop on
+a token for another repository. `--check --clients <client> --repository <id>` tests it, also an
+entry copied from LeanScope classic. Not yet available for Claude Code.
 
 Then, for example:
 

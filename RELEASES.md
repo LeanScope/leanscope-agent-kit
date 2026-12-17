@@ -5,14 +5,16 @@
 - **The quickstart no longer interrupts ordinary tasks.** It is for setting up and repairing the
   connection only. When the LeanScope tools work, "summarize the personas" goes straight to work,
   without the client question (issue #1).
-- **Several LeanScope projects side by side.** `--name <project> [--repository <id>]` sets up one
-  server per project, `leanscope-mcp-<project>`: the admin, graphql and agents tools in one,
-  bound to its repository. Its token is in a variable with the same name in capitals
-  (`LEANSCOPE_MCP_<PROJECT>`). Projects don't overwrite each other, also not in the user-level
-  Copilot config. The setup prints a `## LeanScope` section for the project's `AGENTS.md`.
-  Not yet for Claude Code.
+- **Several LeanScope repositories side by side.** `--name <repository> --repository <id>` sets up one
+  server per repository: the admin, graphql and agents tools in one, bound to that repository. It
+  is named as in LeanScope classic's MCP installation instructions: `leanscope-<repository>-<id>`
+  (the repository's name; at most 64 characters, the name part is cut), token in `LEANSCOPE_MCP_TOKEN_<id>`. An entry
+  copied from LeanScope classic is the same server: the setup replaces it instead of adding a
+  second one, `--check --repository <id>` finds it, and its host `api.leanscope.ai` counts as
+  current. Repositories don't overwrite each other, also not in the user-level Copilot config. The
+  setup prints a `## LeanScope` section for the project's `AGENTS.md`. Not yet for Claude Code.
 - **A token for the wrong repository is named as such.** `--check` and the skills report a
-  project/token mismatch instead of sending you through the setup again.
+  repository/token mismatch instead of sending you through the setup again.
 - **Windows.** `--check` reads the Windows user environment instead of shell profiles. It gives a
   PowerShell command that stores a token from a masked prompt, never on the command line, and the
   Windows way to restart the client.

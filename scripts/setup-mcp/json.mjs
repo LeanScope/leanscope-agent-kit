@@ -1,5 +1,7 @@
 // Helpers for clients whose MCP configuration is a JSON file.
 
+import { repositoryOfServer } from './catalog.mjs';
+
 /** Parse a JSON config, or start from `{}` when there is none yet. */
 export function parse(text, file) {
   if (!text?.trim()) return {};
@@ -10,9 +12,17 @@ export function parse(text, file) {
   }
 }
 
-/** Merge our servers into `config[rootKey]`, keeping every other server and key. */
+/**
+ * Merge our servers into `config[rootKey]`, keeping every other server and key. A repository
+ * server replaces any entry for the same repository under another name (`leanscope-<repository>-<id>`,
+ * e.g. one copied from LeanScope classic with a longer name): one server per repository.
+ */
 export function mergeServers(config, rootKey, servers) {
-  return { ...config, [rootKey]: { ...(config[rootKey] ?? {}), ...servers } };
+  const ids = new Set(Object.keys(servers).map(repositoryOfServer).filter((id) => id !== undefined));
+  const kept = Object.entries(config[rootKey] ?? {}).filter(
+    ([name]) => servers[name] !== undefined || !ids.has(repositoryOfServer(name)),
+  );
+  return { ...config, [rootKey]: { ...Object.fromEntries(kept), ...servers } };
 }
 
 export const stringify = (value) => `${JSON.stringify(value, null, 2)}\n`;
