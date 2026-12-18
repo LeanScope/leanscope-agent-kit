@@ -1237,3 +1237,24 @@ test('--remove-generic in VS Code keeps the inputs a repository server still use
   run(['--remove-generic', '--clients', 'cursor'], { dir: only });
   assert.ok(!existsSync(join(only, '.cursor', 'mcp.json')));
 });
+
+test('--check --repository judges only that server’s host, not the generic servers next to it', async (t) => {
+  const stub = await adminStub(permissions([12]));
+  t.after(stub.close);
+  const home = mkdtempSync(join(tmpdir(), 'setup-mcp-home-'));
+  copilotSetup(home, ['--repository-path-name', 'p', '--repository', '12']);
+  // Old generic servers at another host next to it.
+  const file = join(home, '.copilot', 'mcp-config.json');
+  const config = JSON.parse(read(file));
+  config.mcpServers['leanscope-admin'] = { type: 'http', url: 'https://old.leanscope.ai/mcp/admin' };
+  writeFileSync(file, JSON.stringify(config));
+  const env = { LEANSCOPE_MCP_TOKEN_12: FAKE_TOKEN };
+  const fine = await runCheck(['--clients', 'copilot-cli', '--repository', '12', '--probe-url', stub.url], { home, env });
+  assert.match(fine.out, /✓ .*registers leanscope-p-12\./);
+  assert.doesNotMatch(fine.out, /old\.leanscope\.ai|instead of/);
+  // The checked server itself at another host is still reported.
+  config.mcpServers['leanscope-p-12'].url = 'https://old.leanscope.ai/mcp/12';
+  writeFileSync(file, JSON.stringify(config));
+  const stale = await runCheck(['--clients', 'copilot-cli', '--repository', '12', '--probe-url', stub.url], { home, env });
+  assert.match(stale.out, /leanscope-p-12, but at https:\/\/old\.leanscope\.ai instead of/);
+});

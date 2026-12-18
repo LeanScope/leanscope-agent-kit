@@ -93,11 +93,14 @@ export async function check(context, client, options, deps = {}) {
       next.push(`run the setup: node ${setup} --clients claude-code`);
     }
   } else if (allThere) {
-    const stale = staleHosts(text);
-    if (stale.length === 0) say('✓', `${client.name}: ${file} registers ${registered.join(', ')}.`);
+    // Only the servers checked here count: other leanscope-* entries (e.g. the generic set next to a
+    // repository server) may point elsewhere without making these wrong.
+    const checked = servers.map((s) => s.name);
+    const stale = staleHosts(client.id, text, checked);
+    if (stale.length === 0) say('✓', `${client.name}: ${file} registers ${checked.join(', ')}.`);
     else {
       ok = false;
-      say('✗', `${client.name}: ${file} registers ${registered.join(', ')}, but at ${stale.join(', ')} instead of ${MCP_HOST}.`);
+      say('✗', `${client.name}: ${file} registers ${checked.join(', ')}, but at ${stale.join(', ')} instead of ${MCP_HOST}.`);
       next.push(`run the setup again, it points the servers at ${MCP_HOST}: node ${setup} --clients ${client.id}${project}`);
     }
   } else {
@@ -223,10 +226,26 @@ export async function check(context, client, options, deps = {}) {
 }
 
 /** The LeanScope MCP hosts in a client's file other than the catalog's (e.g. the old dev host). */
-function staleHosts(text) {
-  const hosts = [...text.matchAll(/https:\/\/[a-z0-9.-]*\.leanscope\.ai(?=\/mcp\/)/g)].map((m) => m[0]);
+function staleHosts(clientId, text, names) {
+  const hosts = names.map((name) => hostOf(serverUrl(clientId, text, name))).filter(Boolean);
   return [...new Set(hosts)].filter((h) => h !== MCP_HOST && !MCP_HOST_ALIASES.includes(h));
 }
+
+/** The URL `name` is registered at in a client's file, or undefined. */
+function serverUrl(clientId, text, name) {
+  if (clientId === 'codex') {
+    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(`^\\[mcp_servers\\.${escaped}\\]\\s*\\nurl = "([^"]+)"`, 'm').exec(text)?.[1];
+  }
+  try {
+    const config = JSON.parse(text);
+    return (config.servers ?? config.mcpServers ?? config)?.[name]?.url;
+  } catch {
+    return undefined;
+  }
+}
+
+const hostOf = (value) => /^https:\/\/[a-z0-9.-]*\.leanscope\.ai(?=\/mcp\/)/.exec(value ?? '')?.[0];
 
 /** The leanscope-* servers (or, for Claude Code, the enabled plugin) a client's file registers. */
 function registeredServers(clientId, text, servers) {
