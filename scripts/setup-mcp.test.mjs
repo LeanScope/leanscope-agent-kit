@@ -620,6 +620,9 @@ test('a running server counts only if the project names or registers it, in ever
   const section = skill.slice(skill.indexOf('## Already connected? Skip the setup'), skill.indexOf('## 0. Which client'));
   assert.match(section, /`~\/\.copilot\/mcp-config\.json`[^]*are \*\*not\*\* in the\s+project/);
   assert.match(section, /Don't call any LeanScope tool, not even\s+`get_credential_permissions`/);
+  // No connection in the project: set one up, without offering what happens to run.
+  assert.match(section, /start from scratch[^]*Don't offer a running server/);
+  assert.doesNotMatch(section, /Use the existing one/);
   // The project is looked at before the first call.
   assert.ok(section.indexOf('in the project folder') < section.indexOf('as the first LeanScope call'));
   assert.match(read(kit, 'AGENTS.md'), /If none counts, call \*\*no\*\* LeanScope tool/);

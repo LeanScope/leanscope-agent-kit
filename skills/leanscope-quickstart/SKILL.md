@@ -1,6 +1,6 @@
 ---
 name: leanscope-quickstart
-description: Use to set up or repair the LeanScope connection. Read it BEFORE calling any LeanScope tool, also when leanscope-* MCP servers are already registered, if the user wants to use or start with this agent kit ("I want to use the LeanScope agent kit") or asks to set up, connect or install LeanScope: registered tools don't prove that they belong to this project or that the token works. Only a server that the project's own files name counts. Also use it as soon as a LeanScope MCP tool is missing or a call fails with "LeanScope did not accept the token", a wrong repository or a connection error, and for separate servers for several repositories. It checks the token first, has the user re-enter a rejected one in a masked window, and gives a project without a connection its own server. Not for ordinary LeanScope tasks (choreos, personas, scenarios) while the LeanScope tools work — use model-a-choreo, run-a-choreo or write-a-worker directly then.
+description: Use to set up or repair the LeanScope connection. Read it BEFORE calling any LeanScope tool, also when leanscope-* MCP servers are already registered, if the user wants to use or start with this agent kit ("I want to use the LeanScope agent kit") or asks to set up, connect or install LeanScope: registered tools don't prove that they belong to this project or that the token works. Only a server that the project's own files name counts; an empty project starts from scratch. Also use it as soon as a LeanScope MCP tool is missing or a call fails with "LeanScope did not accept the token", a wrong repository or a connection error, and for separate servers for several repositories. It checks the token first, has the user re-enter a rejected one in a masked window, and gives a project without a connection its own server. Not for ordinary LeanScope tasks (choreos, personas, scenarios) while the LeanScope tools work — use model-a-choreo, run-a-choreo or write-a-worker directly then.
 ---
 
 # LeanScope quickstart
@@ -50,18 +50,17 @@ folder, not in your tool list. A server belongs to this project only if one of t
 project: they prove nothing, whatever the server is called (`leanscope-admin`, `-graphql`,
 `-agents` included).
 
-**None of them is true: this project is not connected.** Don't call any LeanScope tool, not even
-`get_credential_permissions`: it would open a repository that has nothing to do with this project.
-If LeanScope servers are running anyway, name them and ask **one** single-choice question:
+**None of them is true: start from scratch.** An empty folder, or a project without an `AGENTS.md`,
+is the clearest case. Don't call any LeanScope tool, not even `get_credential_permissions`: it would
+open a repository that has nothing to do with this project. Don't offer a running server either, and
+don't ask whether to reuse one: it is left over from another project or an earlier run. Say in one
+line "This project has no LeanScope connection yet, so I'll set one up", and go to step 0, then
+straight to step 2, *Run the setup*.
 
-> This project has no LeanScope connection yet. I can see LeanScope servers from your own settings
-> (…), but nothing in this project says that they belong to it.
-> Set up this project's own connection *(suggested)* · Use the existing one for this project
-
-- **Its own connection** (also when no server is running): continue with step 0.
-- **The existing one**: call `get_credential_permissions` on it, name the repository, and have the
-  user confirm it before anything else. Then offer a `## LeanScope` note for the project's
-  `AGENTS.md` with that server and `(repository <id>)`, so that the next session knows.
+Only if the user asks for an existing server **on their own**: call `get_credential_permissions` on
+it, name the repository, and have the user confirm it before anything else. Then offer a
+`## LeanScope` note for the project's `AGENTS.md` with that server and `(repository <id>)`, so that
+the next session knows.
 
 **One is true:** with several registered and no note, ask which one to use. Call
 `get_credential_permissions` there, **as the first LeanScope call**: not
@@ -269,7 +268,7 @@ repositoryPathName and repositoryId are all that identifies it. It never prints 
 - **0, done**: name the server and the file it wrote, pass on its `Next:` reload step as it is, and
   offer the `## LeanScope` section it printed for the project's `AGENTS.md` (*One server per
   repository*). For Copilot, say why it matters: its config is shared by every project, so without
-  the note the next session can't tell that this server is this project's, and asks again. If it warns that the file **still registers the generic servers**
+  the note the next session can't tell that this server is this project's, and starts from scratch. If it warns that the file **still registers the generic servers**
   (`leanscope-admin`, `-graphql`, `-agents`), say so and offer to remove them. Run the
   `--remove-generic` command it prints only once the user agrees, with `--dry-run` first. In the
   Copilot config (`~/.copilot/mcp-config.json`, shared by every project) ask first whether another
@@ -421,7 +420,7 @@ LeanScope classic** already has the repository's server: the id identifies it, w
 part says.
 
 - The project names or registers it and it works (`get_credential_permissions` answers): nothing to
-  set up. Use it. Not named or registered there: ask first (*Already connected?*).
+  set up. Use it. Not named or registered there: start from scratch (*Already connected?*).
 - It fails: `--check --clients <id> --repository <id>` finds that entry and tests it. Its host
   `https://api.leanscope.ai` is fine. `--connect` (or `--repository-path-name` with the same
   `--repository`) replaces the entry; the full name copied from classic also works as

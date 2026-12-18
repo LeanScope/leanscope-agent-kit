@@ -35,7 +35,8 @@ Rules that always apply:
   `.codex/config.toml`, the kit's plugin enabled in `.claude/settings.json`), or the user picks it
   for this project. Servers from user-level settings (`~/.copilot/mcp-config.json`) or an installed
   plugin load in every project, even an empty one. If none counts, call **no** LeanScope tool, not
-  even `get_credential_permissions`: say that this project isn't connected and follow the quickstart.
+  even `get_credential_permissions`: start from scratch with the quickstart's setup,
+  and don't offer to reuse a running server. An empty project is the clearest case.
 - Registered is not connected: the first LeanScope call of a session is
   `get_credential_permissions`, before `get_server_instructions`, `show_entities` or any other tool.
   If it rejects the token, follow the quickstart's *Token rejected: enter it again* at once.

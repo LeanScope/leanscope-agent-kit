@@ -1,5 +1,14 @@
 # Release notes
 
+## 0.9.4 — 2026-12-18
+
+- **An empty project always starts from scratch.** If nothing in the project folder names a LeanScope
+  server, your agent is told to go straight to the setup. It no longer offers to reuse a server left
+  over from another project or an earlier run. To use one anyway, say so.
+- What you have to do: update the plugin (VS Code doesn't do it on its own, see the README), then
+  start a new chat. If your project uses a server from your user settings, add the `## LeanScope`
+  section to its `AGENTS.md`; without it, the agent sets up the project again.
+
 ## 0.9.3 — 2026-12-18
 
 - **A LeanScope server that happens to run no longer counts as your project's connection.** Copilot

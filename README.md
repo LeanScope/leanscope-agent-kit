@@ -198,8 +198,8 @@ opens. It finds your repository from the token; it never asks for its id.
 
 Only servers that your project names count: in the `## LeanScope` section of its `AGENTS.md`, or in
 a configuration file in the project folder. Copilot and plugins load LeanScope servers in every
-project, even an empty one. There, your agent doesn't call them; it asks whether to set up the
-project's own connection or to use the existing one.
+project, even an empty one. There, your agent doesn't use them: it starts from scratch and sets up
+the project's own connection. To use an existing server anyway, tell your agent which.
 
 LeanScope connectors in your claude.ai account show up in Claude Code in every project, even an
 empty one. The kit doesn't treat them as this project's connection, because they may open another
