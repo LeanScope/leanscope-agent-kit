@@ -1,6 +1,6 @@
 ---
 name: leanscope-quickstart
-description: Use to set up or repair the LeanScope connection. Read it BEFORE calling any LeanScope tool, also when leanscope-* MCP servers are already registered, if the user wants to use or start with this agent kit ("I want to use the LeanScope agent kit") or asks to set up, connect or install LeanScope: registered tools don't prove that the token works. Also use it as soon as a LeanScope MCP tool is missing or a call fails with "LeanScope did not accept the token", a wrong repository or a connection error, and for separate servers for several repositories. It checks the token first, has the user re-enter a rejected one in a masked window, and gives a project without a connection its own server. Not for ordinary LeanScope tasks (choreos, personas, scenarios) while the LeanScope tools work — use model-a-choreo, run-a-choreo or write-a-worker directly then.
+description: Use to set up or repair the LeanScope connection. Read it BEFORE calling any LeanScope tool, also when leanscope-* MCP servers are already registered, if the user wants to use or start with this agent kit ("I want to use the LeanScope agent kit") or asks to set up, connect or install LeanScope: registered tools don't prove that they belong to this project or that the token works. Only a server that the project's own files name counts. Also use it as soon as a LeanScope MCP tool is missing or a call fails with "LeanScope did not accept the token", a wrong repository or a connection error, and for separate servers for several repositories. It checks the token first, has the user re-enter a rejected one in a masked window, and gives a project without a connection its own server. Not for ordinary LeanScope tasks (choreos, personas, scenarios) while the LeanScope tools work — use model-a-choreo, run-a-choreo or write-a-worker directly then.
 ---
 
 # LeanScope quickstart
@@ -35,23 +35,45 @@ Three rules for the whole skill:
 
 ## Already connected? Skip the setup
 
-Most sessions start with the kit already set up. **Check that first, before step 0.** Which
-server: the one the project's `AGENTS.md` names under `## LeanScope` (`leanscope-<repositoryPathName>-<id>`,
-see *One server per repository*), otherwise the kit's own `leanscope-admin`, otherwise a repository
-server `leanscope-<repositoryPathName>-<id>` that is registered without a note. With several of those,
-ask which one belongs to this project; with one, name its repository and offer the note. **No other
-server counts**, see *Account connectors* below. If its tools are in your tool list,
-call `get_credential_permissions` there, **as the first LeanScope call**: not
+**Check this first, before step 0, and before calling any LeanScope tool.** A server that is
+running is not yet this project's server: clients also load servers from the user's own settings,
+from plugins and from their account, in every project, even an empty one. Look in the project
+folder, not in your tool list. A server belongs to this project only if one of these is true:
+
+1. the project's `AGENTS.md` names it under `## LeanScope`;
+2. a file **in the project folder** registers it: `.vscode/mcp.json`, `.cursor/mcp.json`,
+   `.codex/config.toml`, or, for Claude Code, `.claude/settings.json` enabling the kit's plugin.
+   Look for the server names only (`leanscope-…`), and don't print the rest of the file;
+3. the user picked it for this project in this conversation.
+
+`~/.copilot/mcp-config.json`, VS Code's user settings and an installed plugin are **not** in the
+project: they prove nothing, whatever the server is called (`leanscope-admin`, `-graphql`,
+`-agents` included).
+
+**None of them is true: this project is not connected.** Don't call any LeanScope tool, not even
+`get_credential_permissions`: it would open a repository that has nothing to do with this project.
+If LeanScope servers are running anyway, name them and ask **one** single-choice question:
+
+> This project has no LeanScope connection yet. I can see LeanScope servers from your own settings
+> (…), but nothing in this project says that they belong to it.
+> Set up this project's own connection *(suggested)* · Use the existing one for this project
+
+- **Its own connection** (also when no server is running): continue with step 0.
+- **The existing one**: call `get_credential_permissions` on it, name the repository, and have the
+  user confirm it before anything else. Then offer a `## LeanScope` note for the project's
+  `AGENTS.md` with that server and `(repository <id>)`, so that the next session knows.
+
+**One is true:** with several registered and no note, ask which one to use. Call
+`get_credential_permissions` there, **as the first LeanScope call**: not
 `get_server_instructions`, `get_platform_context`, `search_schema` or `show_entities`. Those can
-answer, or fail with an unrelated error, while the token is rejected. If it returns `repositoryIds`, the kit works: say so in
-one line ("LeanScope is connected, repository …", with its path name when you got one; without a
-project note, add that the connection comes from the user's own kit setup, not from this project)
-and go straight to step 3 and step 4. Don't ask
+answer, or fail with an unrelated error, while the token is rejected. If it returns
+`repositoryIds`, the kit works: say so in one line ("LeanScope is connected, repository …", with
+its path name when you got one) and go straight to step 3 and step 4. Don't ask
 the client question, don't run `--check` or the setup, and don't touch any config file.
-An existing, working configuration is never a reason to set up again.
+An existing, working configuration of this project is never a reason to set up again.
 
 If it returns a repository other than the one the project's note expects, that is a **wrong
-repository** (step 1), not a missing setup. Only when the tools are missing, or that call fails,
+repository** (step 1), not a missing setup. If the tools are missing, or that call fails,
 continue with step 0. If it says the token is rejected, the server is set up and only the token is
 wrong: after step 0, go to *Token rejected: enter it again*.
 
@@ -104,8 +126,9 @@ servers. If the user also uses another session type, say so and ask before addin
 
 ## 1. Check the connection
 
-Check each server on its own and report each one by name. Never say just "the tools aren't
-available".
+Check only this project's servers (*Already connected?* above), each on its own, and report each one
+by name. Never say just "the tools aren't available". No server belongs to this project → it is
+*not configured*: call none, go to step 2, *Run the setup*.
 
 | Server              | Connected when…                                                                  |
 | ------------------- | -------------------------------------------------------------------------------- |
@@ -123,8 +146,8 @@ repository id, because a repository needs a token graphql accepts.
 Each server is in one of three states. Tell the user which one, because the fixes differ:
 
 - **connected**: as in the table.
-- **not configured in this client**: its tools aren't there at all (an account connector's tools
-  don't count). This is missing
+- **not configured in this client**: its tools aren't there at all (tools of
+  an account connector, or of a server this project doesn't name, don't count). This is missing
   configuration *for the session you are in*, even if a file elsewhere lists the server (a VS Code
   Copilot session skips `.vscode/mcp.json` servers that need an input). Go to step 2, *Run the
   setup*.
@@ -245,7 +268,8 @@ repositoryPathName and repositoryId are all that identifies it. It never prints 
 
 - **0, done**: name the server and the file it wrote, pass on its `Next:` reload step as it is, and
   offer the `## LeanScope` section it printed for the project's `AGENTS.md` (*One server per
-  repository*). If it warns that the file **still registers the generic servers**
+  repository*). For Copilot, say why it matters: its config is shared by every project, so without
+  the note the next session can't tell that this server is this project's, and asks again. If it warns that the file **still registers the generic servers**
   (`leanscope-admin`, `-graphql`, `-agents`), say so and offer to remove them. Run the
   `--remove-generic` command it prints only once the user agrees, with `--dry-run` first. In the
   Copilot config (`~/.copilot/mcp-config.json`, shared by every project) ask first whether another
@@ -272,7 +296,8 @@ node <kit>/scripts/setup-mcp.mjs --clients <id>
 ```
 
 It writes references to the secrets, never a secret, and keeps every other server in the file.
-Tell the user which file it wrote, and relay its `!` warnings.
+Tell the user which file it wrote, and relay its `!` warnings. Once the token is accepted, offer a
+`## LeanScope` note here too, with the three servers and `(repository <id>)`.
 
 For Claude Code, `claude-code` enables the kit's plugin, which brings the servers. Claude Code offers
 the install on the next session start (you can't run `/plugin` yourself), asks for the secrets and
@@ -395,7 +420,8 @@ installation instructions. So a user who **copied an entry from
 LeanScope classic** already has the repository's server: the id identifies it, whatever the name
 part says.
 
-- It works (`get_credential_permissions` answers): nothing to set up. Use it.
+- The project names or registers it and it works (`get_credential_permissions` answers): nothing to
+  set up. Use it. Not named or registered there: ask first (*Already connected?*).
 - It fails: `--check --clients <id> --repository <id>` finds that entry and tests it. Its host
   `https://api.leanscope.ai` is fine. `--connect` (or `--repository-path-name` with the same
   `--repository`) replaces the entry; the full name copied from classic also works as
@@ -457,7 +483,8 @@ over to the matching skill above.
 
 ## Verify
 
-Before handing over: you asked which client (step 0), unless the tools already worked; admin accepted the token and gave you the
+Before handing over: the server you use belongs to this project (its note, its files or
+the user's choice); you asked which client (step 0), unless the project was already connected; admin accepted the token and gave you the
 repository id (or the user named it); `search_schema` returns entries; the user knows the state of
 each server you checked (and the cause for any that failed); and they know which choreo (scenario
 `_guid`) you are working on. No empty or leftover config file is left behind.

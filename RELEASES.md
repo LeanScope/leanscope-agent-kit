@@ -1,5 +1,17 @@
 # Release notes
 
+## 0.9.3 — 2026-12-18
+
+- **A LeanScope server that happens to run no longer counts as your project's connection.** Copilot
+  and plugins load their servers in every project, so the quickstart could start reading another
+  repository from an empty folder. Now a server counts only if your project's `AGENTS.md` names it
+  under `## LeanScope`, a configuration file in the project folder registers it, or you pick it.
+  Otherwise your agent is told to call no LeanScope tool and to ask: set up the project's own
+  connection, or use the existing one. All four skills follow this rule.
+- What you have to do: update the plugin (VS Code doesn't do it on its own, see the README), then
+  start a new chat. In a project that uses a server from your user settings, your agent asks once;
+  let it add the `## LeanScope` section to `AGENTS.md`, so that it doesn't ask again.
+
 ## 0.9.2 — 2026-12-18
 
 - **The sentence that starts the kit now names the skill:** *"Use the leanscope-quickstart skill to get me

@@ -588,8 +588,8 @@ test('the quickstart asks for the client first, never for the repository id, and
   assert.doesNotMatch(skill, /every time/);
   // …but only when the tools are missing or failing: a working setup is never redone.
   assert.ok(skill.indexOf('## Already connected? Skip the setup') < skill.indexOf('## 0. Which client'));
-  assert.match(skill, /An existing, working configuration is\s+never a reason to set up again/);
-  assert.match(agents, /If the `leanscope-\*` tools already work[^]*Only when they are missing or failing,\s+first ask which client/);
+  assert.match(skill, /An existing, working configuration of this project is\s+never a reason to set up again/);
+  assert.match(agents, /If this project's `leanscope-\*` tools already work[^]*Only when they are missing or failing,\s+first ask which client/);
   // Secrets stay out of the chat: no reading profiles, no opening them in VS Code.
   assert.match(skill, /Never read a file that may hold a secret/);
   assert.doesNotMatch(skill, /`code ~\/\.(zshrc|bashrc)`/);
@@ -612,6 +612,21 @@ test('account connectors never count as the project\'s connection, in any skill'
   assert.ok(rule > skill.indexOf('## Already connected? Skip the setup') && rule < skill.indexOf('## 0. Which client'));
   for (const file of ['AGENTS.md', ...['leanscope-quickstart', 'model-a-choreo', 'run-a-choreo', 'write-a-worker'].map((s) => join('skills', s, 'SKILL.md'))]) {
     assert.match(read(kit, file), /mcp__claude_ai_/, file);
+  }
+});
+
+test('a running server counts only if the project names or registers it, in every skill', () => {
+  const skill = read(kit, 'skills', 'leanscope-quickstart', 'SKILL.md');
+  const section = skill.slice(skill.indexOf('## Already connected? Skip the setup'), skill.indexOf('## 0. Which client'));
+  assert.match(section, /`~\/\.copilot\/mcp-config\.json`[^]*are \*\*not\*\* in the\s+project/);
+  assert.match(section, /Don't call any LeanScope tool, not even\s+`get_credential_permissions`/);
+  // The project is looked at before the first call.
+  assert.ok(section.indexOf('in the project folder') < section.indexOf('as the first LeanScope call'));
+  assert.match(read(kit, 'AGENTS.md'), /If none counts, call \*\*no\*\* LeanScope tool/);
+  for (const name of ['model-a-choreo', 'run-a-choreo', 'write-a-worker']) {
+    const text = read(kit, 'skills', name, 'SKILL.md');
+    assert.match(text, /a file in\s+the project folder\s+registers/, name);
+    assert.doesNotMatch(text, /otherwise the kit's `leanscope-\*` servers/, name);
   }
 });
 

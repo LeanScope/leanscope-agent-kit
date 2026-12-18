@@ -196,6 +196,11 @@ client you use (VS Code Local or Copilot session, Claude Code, Copilot CLI, Code
 each server, and sets up the project's own server: you only paste your token into the window it
 opens. It finds your repository from the token; it never asks for its id.
 
+Only servers that your project names count: in the `## LeanScope` section of its `AGENTS.md`, or in
+a configuration file in the project folder. Copilot and plugins load LeanScope servers in every
+project, even an empty one. There, your agent doesn't call them; it asks whether to set up the
+project's own connection or to use the existing one.
+
 LeanScope connectors in your claude.ai account show up in Claude Code in every project, even an
 empty one. The kit doesn't treat them as this project's connection, because they may open another
 repository. To use one anyway, tell your agent which.

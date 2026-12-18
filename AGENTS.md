@@ -4,7 +4,8 @@ This kit lets you model, run and extend **LeanScope choreos** — scripted conve
 personas and a human — for the user, in their own LeanScope repository, on their own LLM keys.
 
 Skills live in `skills/` (one `SKILL.md` each). When the LeanScope tools work, work on the user's
-request directly with the matching skill. Use **`leanscope-quickstart`** only to set up or repair:
+request directly with the matching skill. "The LeanScope tools" are always **this project's** (see the
+rules below), not any LeanScope server that happens to run. Use **`leanscope-quickstart`** only to set up or repair:
 when the user says they want to use this kit, asks to set up or connect LeanScope, or when a
 LeanScope tool is missing or fails.
 
@@ -29,18 +30,24 @@ Rules that always apply:
   never invent others) through the MCP configuration.
 - Never read a file that may hold one (`~/.zshrc`, `~/.bashrc`, `.env`, …), and never tell the user
   to open such a file in VS Code: an open file goes to the chat as context. `--check` looks for you.
+- Running is not this project's. A LeanScope server counts only if the project's `## LeanScope` note
+  names it, a file in the project folder registers it (`.vscode/mcp.json`, `.cursor/mcp.json`,
+  `.codex/config.toml`, the kit's plugin enabled in `.claude/settings.json`), or the user picks it
+  for this project. Servers from user-level settings (`~/.copilot/mcp-config.json`) or an installed
+  plugin load in every project, even an empty one. If none counts, call **no** LeanScope tool, not
+  even `get_credential_permissions`: say that this project isn't connected and follow the quickstart.
 - Registered is not connected: the first LeanScope call of a session is
   `get_credential_permissions`, before `get_server_instructions`, `show_entities` or any other tool.
   If it rejects the token, follow the quickstart's *Token rejected: enter it again* at once.
-- If the `leanscope-*` tools already work (`get_credential_permissions` returns a repository), set
-  nothing up: no client question, no `--check`, no setup. Only when they are missing or failing,
+- If this project's `leanscope-*` tools already work (`get_credential_permissions` returns a
+  repository), set nothing up: no client question, no `--check`, no setup. Only when they are missing or failing,
   first ask which client and session the kit is for (quickstart step 0, a single choice; VS Code
   *Local* and *Copilot* sessions read different files) and set up only that one, with the setup
   script. Never add a workspace-root `.mcp.json` for the `leanscope-*` servers, and never leave an
   empty one behind (`--clean-root` tidies it).
 - Account connectors are not the project's connection. LeanScope servers the client loads from the
   user's account in every project (claude.ai connectors, tools starting with `mcp__claude_ai_`) have
-  the same tools but may open another customer's repository. They don't count as "already work";
+  the same tools but may open another customer's repository. They don't count as "already work" either;
   never read or write through one unless the project's `## LeanScope` note names it or the user
   explicitly picks it.
 - The setup default is `scripts/setup-mcp.mjs --connect --clients <id>`: one server for the
