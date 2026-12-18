@@ -81,6 +81,62 @@ export function storeToken(repositoryId, value, deps = {}) {
   };
 }
 
+/**
+ * `--remove-repository`: forget what `storeToken` (or the manual instructions) stored for
+ * `repositoryId`. Nothing here sees the value: commands get only names. Returns the list of what
+ * was removed, in words ([] when nothing was there). `dryRun` only says what it would remove.
+ */
+export function forgetToken(repositoryId, deps = {}) {
+  const platform = deps.platform ?? process.platform;
+  const run = deps.run ?? spawnSync;
+  const env = deps.env ?? process.env;
+  const name = repositoryTokenEnv(repositoryId);
+  const items = [name, `leanscope-token-${repositoryId}`];
+  const quiet = { encoding: 'utf8', stdio: ['ignore', 'ignore', 'ignore'], windowsHide: true };
+  const removed = [];
+
+  if (platform === 'win32') {
+    const read = `if ([Environment]::GetEnvironmentVariable('${name}', 'User') -ne $null) { 'set' }`;
+    const set = run('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encodePowerShell(read)], {
+      encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true,
+    });
+    if ((set.stdout ?? '').trim() === 'set') {
+      if (!deps.dryRun) {
+        const clear = `[Environment]::SetEnvironmentVariable('${name}', $null, 'User')`;
+        run('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encodePowerShell(clear)], quiet);
+      }
+      removed.push(`the Windows user variable ${name}`);
+    }
+    return removed;
+  }
+
+  for (const item of items) {
+    const [find, remove] =
+      platform === 'darwin'
+        ? [['security', ['find-generic-password', '-s', item]], ['security', ['delete-generic-password', '-s', item]]]
+        : [['secret-tool', ['lookup', 'service', item]], ['secret-tool', ['clear', 'service', item]]];
+    const found = run(find[0], find[1], quiet);
+    if (failed(found)) continue;
+    if (!deps.dryRun) run(remove[0], remove[1], quiet);
+    removed.push(platform === 'darwin' ? `the Keychain item ${item}` : `the keyring entry ${item}`);
+  }
+  const profile = defaultProfile(deps.home, env);
+  if (removeProfileLine(profile, name, deps.dryRun)) removed.push(`the ${name} line in ${profile}`);
+  return removed;
+}
+
+/** Drop our line for `name` (and its marker) from the profile. True when there was one. */
+function removeProfileLine(profile, name, dryRun) {
+  if (!existsSync(profile)) return false;
+  const lines = readFileSync(profile, 'utf8').split('\n');
+  const ours = new RegExp(`^\\s*(export\\s+)?${name}=`);
+  const marker = `# LeanScope agent kit: ${name}`;
+  const kept = lines.filter((l) => !ours.test(l) && l.trim() !== marker);
+  if (kept.length === lines.length) return false;
+  if (!dryRun) writeFileSync(profile, kept.join('\n').replace(/\n{3,}/g, '\n\n'));
+  return true;
+}
+
 /** Replace our line for `name` in the profile, or append it once, marked. */
 function setProfileLine(profile, name, valueExpression) {
   const line = `export ${name}=${valueExpression}`;

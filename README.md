@@ -67,6 +67,8 @@ LeanScope gives it) and its id. Not for Claude Code yet (see
 
 If your client's file still has the generic servers from an earlier setup, `--connect` says so;
 `--remove-generic --clients <client>` takes out just those three (`--dry-run` previews it).
+`--remove-repository <repositoryId> --clients <client>` takes one repository's server away again,
+with the token the kit stored for it (`--keep-token` keeps the token).
 
 The fallback, one set of servers for all repositories with one token
 (`LEANSCOPE_PERSONAL_TEAM_REPOS_ACCESS_TOKEN`), and the only setup for Claude Code:

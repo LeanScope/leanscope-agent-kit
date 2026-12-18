@@ -9,6 +9,8 @@
 //                              (the default setup: one server for this project's repository)
 //   node scripts/setup-mcp.mjs --check --clients <id> [--repository <id>]   (diagnose, writes nothing)
 //   node scripts/setup-mcp.mjs --clean-root [--dry-run]     (tidy a workspace-root .mcp.json)
+//   node scripts/setup-mcp.mjs --remove-repository <repositoryId> --clients <id> [--keep-token] [--dry-run]
+//                              (take a repository's server, and its stored token, away again)
 //   node scripts/setup-mcp.mjs --remove-generic --clients <id> [--dry-run]
 //                              (drop the generic three servers once a repository server replaces them)
 //
@@ -42,6 +44,12 @@
 //              (a personal service token, which gets no path name): the output's last line is
 //              {"choose":[{"id":…}]}; connect again with --repository <id>.
 //              Not for claude-code (its plugin carries one token).
+//   --remove-repository <repositoryId>  removes that repository's server from ONE client's file
+//              (every entry bound to it, also one copied from LeanScope classic; in VS Code its
+//              token input when nothing else uses it), then the token the kit stored for it: the
+//              Keychain/keyring item (also the old `leanscope-token-<id>` name) and its profile
+//              line, or the Windows user variable. `--keep-token` keeps the token, e.g. when
+//              another project's server for the same repository still uses it. Honors --dry-run.
 //   --remove-generic  removes leanscope-admin, leanscope-graphql and leanscope-agents (the generic
 //              setup, one token for every repository) from ONE client's file, and nothing else:
 //              repository servers, other servers and their inputs stay; the file is deleted only
@@ -73,8 +81,10 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { REPOSITORY_PATH_NAME, SECRETS, repositoryPathNameSlug, repositoryServerName, repositoryTokenEnv, slugify } from './setup-mcp/catalog.mjs';
 import { check, reloadStep } from './setup-mcp/check.mjs';
-import { EXIT, connect } from './setup-mcp/connect.mjs';
+import { EXIT, connect, noteRepository } from './setup-mcp/connect.mjs';
 import { genericServers, withoutGeneric } from './setup-mcp/generic.mjs';
+import { repositoryServers, withoutRepository } from './setup-mcp/remove-repository.mjs';
+import { forgetToken } from './setup-mcp/token-store.mjs';
 import { CLIENTS } from './setup-mcp/clients/index.mjs';
 import { inspect, isEmptyConfig, isOurs } from './setup-mcp/inspect.mjs';
 import { parse, removeServers, stringify } from './setup-mcp/json.mjs';
@@ -142,6 +152,7 @@ if (failed) process.exit(1);
 
 if (args.includes('--clean-root')) process.exit(cleanRoot());
 if (args.includes('--remove-generic')) process.exit(removeGeneric());
+if (args.includes('--remove-repository')) process.exit(removeRepository());
 
 if (args.includes('--check')) {
   const id = option('clients', option('vendors'));
@@ -241,6 +252,51 @@ function repositoryNote(options, repositoryPathName) {
     `- Before reading or writing, call \`get_credential_permissions\` on that server. If its\n` +
       `  \`repositoryIds\` lacks ${repositoryId}, stop and report a repository/token mismatch: don't set up again.`,
   ].join('\n');
+}
+
+/** `--remove-repository <id>`: one repository's server out of one client's file, and its stored token. */
+function removeRepository() {
+  const id = Number(option('remove-repository'));
+  if (!Number.isSafeInteger(id) || id <= 0) {
+    console.error('✗ --remove-repository needs the repository id, a positive whole number: --remove-repository 2514');
+    return 1;
+  }
+  const clientId = clientIds?.[0];
+  if (clientIds?.length !== 1 || !CLIENTS[clientId] || clientId.startsWith('claude')) {
+    console.error('✗ --remove-repository needs exactly one --clients <id>: vscode, copilot-cli, cursor or codex');
+    return 1;
+  }
+  const client = CLIENTS[clientId];
+  const would = dryRun ? 'would remove' : 'removed';
+  const names = repositoryServers(client, context, id);
+  const result = withoutRepository(client, context, id);
+  if (result === null) {
+    console.log(`– ${client.target(context)} has no server for repository ${id}.`);
+  } else if (result.content === undefined) {
+    if (dryRun) console.log(`--- would delete ${result.file} (nothing else is left in it)`);
+    else {
+      rmSync(result.file);
+      console.log(`✓ deleted ${result.file} (nothing else was left in it)`);
+    }
+  } else {
+    write(result.file, result.content);
+    console.log(`${dryRun ? '–' : '✓'} ${would} ${names.join(', ')}; everything else is kept`);
+  }
+
+  if (args.includes('--keep-token')) {
+    console.log(`– The token for repository ${id} is kept (--keep-token).`);
+  } else {
+    const forgotten = forgetToken(id, { home: context.home, dryRun });
+    if (forgotten.length > 0) console.log(`${dryRun ? '–' : '✓'} ${would} ${forgotten.join(', ')}.`);
+    else console.log(`– No stored token for repository ${id} was found.`);
+    if (clientId === 'vscode') {
+      console.log('– A token typed into VS Code\'s own dialog stays in VS Code; it is no longer used once the server is gone.');
+    }
+  }
+  if (noteRepository(context.project) === id) {
+    console.log(`! This project's AGENTS.md still names repository ${id} under ## LeanScope: remove or update that section.`);
+  }
+  return 0;
 }
 
 /** `--remove-generic`: drop the three generic servers from one client's file. */

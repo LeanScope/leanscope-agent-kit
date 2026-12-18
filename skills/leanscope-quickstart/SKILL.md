@@ -364,6 +364,20 @@ first; a different repository is a mismatch". **Offer to add it to the project's
 Show the text, and write it only once the user agrees. Then `--check --clients <id>
 --repository <id>` confirms the token reaches that repository.
 
+**Removing a repository's server again** (the user no longer works with it, or it was a test):
+
+```sh
+node <kit>/scripts/setup-mcp.mjs --remove-repository <repositoryId> --clients <id> --dry-run
+```
+
+Show the user what it would remove, and run it without `--dry-run` only once they agree. It takes
+that repository's server out of the client's file (also an entry copied from LeanScope classic),
+keeps everything else, and removes the token the kit stored for it: the Keychain or keyring item
+and its profile line, or the Windows user variable. Add `--keep-token` when another project's
+server for the same repository still uses that token. Never edit the profile yourself for this. If
+the project's `AGENTS.md` names that repository under `## LeanScope`, the script says so: offer to
+remove or update that section.
+
 ## 3. The repository id
 
 Pass the id as `repositoryId` to every `leanscope-graphql` tool:

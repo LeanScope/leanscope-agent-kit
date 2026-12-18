@@ -11,6 +11,11 @@
   your shell profile that reads it from there), as a Windows user environment variable, or in the
   Linux keyring. VS Code Local sessions keep asking in their own dialog. By hand:
   `npx -y github:leanscope/leanscope-agent-kit --connect --clients <client>`.
+- **`--remove-repository <repositoryId> --clients <client>` takes a repository's server away
+  again**: every entry bound to that repository in the client's file (also one copied from
+  LeanScope classic), its VS Code token input, and the token the kit stored for it (Keychain or
+  keyring item and profile line, or the Windows user variable). Everything else stays.
+  `--keep-token` keeps the token, `--dry-run` previews it.
 - **The Keychain item is named like the variable**, `LEANSCOPE_MCP_TOKEN_<id>` (the manual
   instructions used to say `leanscope-token-<id>`). `--connect` deletes an old `leanscope-token-<id>`
   item and rewrites the profile line to read the new one.

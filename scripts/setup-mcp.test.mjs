@@ -1265,3 +1265,76 @@ test('--check --repository judges only that server’s host, not the generic ser
   const stale = await runCheck(['--clients', 'copilot-cli', '--repository', '12', '--probe-url', stub.url], { home, env });
   assert.match(stale.out, /leanscope-p-12, but at https:\/\/old\.leanscope\.ai instead of/);
 });
+
+test('--remove-repository: only that repository’s server goes, the rest stays; dry run changes nothing', () => {
+  const home = mkdtempSync(join(tmpdir(), 'setup-mcp-home-'));
+  copilotSetup(home, ['--repository-path-name', 'a', '--repository', '1']);
+  copilotSetup(home, ['--repository-path-name', 'b', '--repository', '2']);
+  const file = join(home, '.copilot', 'mcp-config.json');
+  const config = JSON.parse(read(file));
+  config.mcpServers.other = { type: 'http', url: 'https://example.com/mcp' };
+  // A classic entry for repository 1 under another name goes too.
+  config.mcpServers['leanscope-classic-name-1'] = { type: 'http', url: 'https://api.leanscope.ai/mcp/1' };
+  writeFileSync(file, JSON.stringify(config));
+  const env = { PATH: process.env.PATH, HOME: home, COPILOT_HOME: join(home, '.copilot'), SHELL: '/bin/zsh' };
+  const go = (...extra) =>
+    spawnSync(process.execPath, [script, '--remove-repository', '1', '--clients', 'copilot-cli', '--keep-token', ...extra], { env, encoding: 'utf8' });
+  const dry = go('--dry-run');
+  assert.equal(dry.status, 0, dry.stderr);
+  assert.ok(json(file).mcpServers['leanscope-a-1'], 'dry run changed the file');
+  const real = go();
+  assert.equal(real.status, 0, real.stderr);
+  assert.match(real.stdout, /removed leanscope-a-1, leanscope-classic-name-1; everything else is kept/);
+  assert.match(real.stdout, /token for repository 1 is kept/);
+  assert.deepEqual(Object.keys(json(file).mcpServers).sort(), ['leanscope-b-2', 'other']);
+  assert.match(go().stdout, /has no server for repository 1/);
+});
+
+test('--remove-repository in VS Code drops its token input; in Codex only its block; a bad id or client fails', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'setup-mcp-'));
+  run(['--clients', 'vscode', '--repository-path-name', 'a', '--repository', '1'], { dir });
+  run(['--clients', 'vscode', '--repository-path-name', 'b', '--repository', '2'], { dir });
+  run(['--remove-repository', '1', '--clients', 'vscode', '--keep-token'], { dir });
+  const vscode = json(dir, '.vscode', 'mcp.json');
+  assert.deepEqual(Object.keys(vscode.servers), ['leanscope-b-2']);
+  assert.deepEqual(vscode.inputs.map((i) => i.id).sort(), ['leanscope-openai', 'leanscope-token-2']);
+
+  run(['--clients', 'codex', '--repository-path-name', 'a', '--repository', '1'], { dir });
+  run(['--clients', 'codex'], { dir });
+  run(['--remove-repository', '1', '--clients', 'codex', '--keep-token'], { dir });
+  const toml = read(dir, '.codex', 'config.toml');
+  assert.doesNotMatch(toml, /leanscope-a-1|repository 1 /);
+  assert.match(toml, /\[mcp_servers\.leanscope-admin\]/);
+
+  // The project note naming that repository is pointed out, not edited.
+  writeFileSync(join(dir, 'AGENTS.md'), '## LeanScope\n- MCP server: `leanscope-b-2` (repository 2). Use only this one.\n');
+  const noted = run(['--remove-repository', '2', '--clients', 'vscode', '--keep-token'], { dir });
+  assert.match(noted.out, /AGENTS\.md still names repository 2/);
+  assert.ok(!existsSync(join(dir, '.vscode', 'mcp.json')), 'an empty file is left behind');
+
+  assert.equal(runAll(['--remove-repository', 'abc', '--clients', 'cursor']).status, 1);
+  assert.equal(runAll(['--remove-repository', '1', '--clients', 'claude-code']).status, 1);
+  assert.equal(runAll(['--remove-repository', '1', '--clients', 'cursor,codex']).status, 1);
+});
+
+test('forgetToken: Keychain items under both names and the profile line go; only names reach the commands', async () => {
+  const { forgetToken } = await import('./setup-mcp/token-store.mjs');
+  const home = mkdtempSync(join(tmpdir(), 'setup-mcp-home-'));
+  writeFileSync(join(home, '.zshrc'), 'export A=1\n\n# LeanScope agent kit: LEANSCOPE_MCP_TOKEN_3\nexport LEANSCOPE_MCP_TOKEN_3="$(security find-generic-password -s LEANSCOPE_MCP_TOKEN_3 -w 2>/dev/null)"\nexport B=2\n');
+  const calls = [];
+  const run = (command, args) => {
+    calls.push([command, ...args]);
+    return { status: 0 };
+  };
+  const env = { SHELL: '/bin/zsh' };
+  const dry = forgetToken(3, { platform: 'darwin', run, home, env, dryRun: true });
+  assert.equal(dry.length, 3);
+  assert.ok(!calls.some((c) => c[1] === 'delete-generic-password'), 'dry run deleted something');
+  assert.match(read(home, '.zshrc'), /LEANSCOPE_MCP_TOKEN_3/);
+  const removed = forgetToken(3, { platform: 'darwin', run, home, env });
+  assert.deepEqual(removed.slice(0, 2), ['the Keychain item LEANSCOPE_MCP_TOKEN_3', 'the Keychain item leanscope-token-3']);
+  assert.deepEqual(calls.filter((c) => c[1] === 'delete-generic-password').map((c) => c[3]), ['LEANSCOPE_MCP_TOKEN_3', 'leanscope-token-3']);
+  assert.equal(read(home, '.zshrc'), 'export A=1\n\nexport B=2\n');
+  // Nothing stored: nothing to say.
+  assert.deepEqual(forgetToken(3, { platform: 'darwin', run: () => ({ status: 44 }), home, env }), []);
+});
