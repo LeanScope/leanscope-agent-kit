@@ -211,20 +211,24 @@ printed: "ok, the token reaches repository …" confirms it.
 
 ### Token rejected: enter it again
 
-The server is registered, but LeanScope doesn't accept its token. Don't call other LeanScope tools
-in the meantime, and don't send the user to a file to edit: on macOS the shell profile holds only a
+The server is registered, but LeanScope doesn't accept its token. **Never stop at the error, and go
+through these steps right away, without waiting for the user to ask.** Don't conclude that the user
+entered a wrong token: after `--connect` had accepted it, the usual cause is a client that was not
+restarted and sends the unresolved `${LEANSCOPE_MCP_TOKEN_<id>}`, or an old value. Don't call other
+LeanScope tools in the meantime, and don't send the user to a file to edit: on macOS the shell profile holds only a
 Keychain lookup, not the token.
 
 1. Run `--check --clients <id> --repository <repositoryId>` (without `--repository` for the generic
    servers). The id is the number at the end of the server's name. If it says the **stored token
-   works**, the client runs with an old or empty value: only the reload is missing. Pass that on,
-   and don't ask for the token again.
+   works**, the client runs with an old or empty value: only the reload is missing. Say "your
+   token is fine, only the restart is missing", pass the reload step on, and don't ask for the token again.
 2. Otherwise the token has to be replaced, by client:
    - **Copilot (CLI and VS Code Copilot session), Cursor, Codex, repository server:** say that a
      masked window will ask for a fresh token (app.leanscope.ai → avatar, top-right, with that
      repository open), then run it yourself, with a long timeout:
      `node <kit>/scripts/setup-mcp.mjs --connect --clients <id> --repository <repositoryId>`.
-     It tests the token first and replaces the stored one only if LeanScope accepts it.
+     It tests the token first, asks again in the same window when it is wrong, and replaces the
+     stored one only if LeanScope accepts it.
    - **VS Code, Local session:** VS Code saved the token and doesn't ask again, so neither a restart
      nor `--connect` replaces it. Pass on the step `--check` prints: in `.vscode/mcp.json` (no
      secret in it), hover the `= **********` after `${input:leanscope-token-<repositoryId>}`, click
@@ -265,7 +269,9 @@ Windows user environment variable, Linux keyring), and writes one server,
 `leanscope-<repositoryPathName>-<id>`, e.g. `leanscope-mindline-energy-segmentierung-2449`.
 repositoryPathName and repositoryId are all that identifies it. It never prints the token. Relay its result by exit code:
 
-- **0, done**: name the server and the file it wrote, pass on its `Next:` reload step as it is, and
+- **0, done**: LeanScope accepted the token. **Don't call the new server in this session** when the
+  script printed a `Next:` reload step: the running client doesn't have the token yet, so the call fails
+  with "LeanScope did not accept the token" although the token is right. Name the server and the file it wrote, pass on its `Next:` reload step as it is, and
   offer the `## LeanScope` section it printed for the project's `AGENTS.md` (*One server per
   repository*). For Copilot, say why it matters: its config is shared by every project, so without
   the note the next session can't tell that this server is this project's, and starts from scratch. If it warns that the file **still registers the generic servers**
@@ -277,13 +283,15 @@ repositoryPathName and repositoryId are all that identifies it. It never prints 
 - **3, several repositories** (a personal service token, which opens more than one and comes
   without a path name): its last line is `{"choose":[{"id": …}, …]}`. Ask **one** single-choice
   question with those ids, then run it again with `--repository <the chosen id>`. The window asks for the token once more.
-- **1, an error**: relay its `✗` line. A rejected token or a repository/token mismatch (the project
+- **1, an error**: relay its `✗` line. The window has already asked three times for a wrong token;
+  offer to open it again. A rejected token or a repository/token mismatch (the project
   note expects another repository) means a different token, not another setup. If no window can
   open (a Linux machine without a desktop), it prints one command with `--tty` for the user to
   run in their own terminal: pass that on as it is.
 
 In a **VS Code Local** session the script stores nothing: VS Code asks for the token itself, in
-its own masked dialog, when the server starts, so the user enters it a second time there.
+its own masked dialog, when the server starts, so the user enters it a second time there. Tell them to paste only the token, without `Bearer`
+in front: the configuration adds that itself, and VS Code doesn't check what was pasted.
 
 **The fallback: one server for all repositories.** Only when the user asks for it explicitly, and
 always for **Claude Code**: its plugin carries one set of servers with one token, so it can't have

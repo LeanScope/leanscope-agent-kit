@@ -1,5 +1,20 @@
 # Release notes
 
+## 0.9.5 — 2026-12-18
+
+- **New sentence to start the kit:** *"Use the quickstart skill of the leanscope-agent-kit plugin to
+  get me started with LeanScope"*. It names the plugin, too. The old ones still work.
+- **The token window asks again.** When LeanScope rejects the token, or it belongs to another
+  repository than the project's, the window opens again and says why, up to three times. Before, the
+  setup ended with an error.
+- **`Bearer` in front of the token no longer matters** in that window: it is removed, as are quotes.
+  In VS Code's own dialog (Local sessions), paste only the token.
+- **"LeanScope did not accept the token" right after the setup** usually means that the client wasn't
+  restarted, not that the token is wrong. Your agent is now told not to call the new server before the
+  restart, and to check the stored token at once when this error appears: it then asks for the
+  restart, or opens the token window.
+- What you have to do: update the plugin, then start a new chat.
+
 ## 0.9.4 — 2026-12-18
 
 - **An empty project always starts from scratch.** If nothing in the project folder names a LeanScope

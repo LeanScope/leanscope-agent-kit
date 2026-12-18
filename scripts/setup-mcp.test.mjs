@@ -634,7 +634,7 @@ test('a running server counts only if the project names or registers it, in ever
 });
 
 test('the README\'s first prompt names the quickstart skill; its description still answers to the old one', () => {
-  const prompt = 'Use the leanscope-quickstart skill to get me started with LeanScope';
+  const prompt = 'Use the quickstart skill of the leanscope-agent-kit plugin to get me started with LeanScope';
   const description = read(kit, 'skills', 'leanscope-quickstart', 'SKILL.md').match(/^description: (.*)$/m)[1];
   assert.ok(description.includes('I want to use the LeanScope agent kit'));
   assert.ok(description.length <= 1024, `description has ${description.length} characters, the limit is 1024`);
@@ -1289,6 +1289,58 @@ test('token dialog: macOS and Windows windows return the value; cancel is cancel
   assert.deepEqual(await askToken({ platform: 'win32', spawn: answer({ status: 2 }) }), { status: 'cancelled' });
   const none = await askToken({ platform: 'linux', spawn: answer({ error: { code: 'ENOENT' } }) });
   assert.equal(none.status, 'unavailable');
+});
+
+test('token dialog: a pasted "Bearer …", header or quotes is reduced to the token; asking again says why', async () => {
+  const { askToken, cleanToken } = await import('./setup-mcp/token-dialog.mjs');
+  for (const pasted of [`Bearer ${FAKE_TOKEN}`, `bearer  ${FAKE_TOKEN}\n`, `Authorization: Bearer ${FAKE_TOKEN}`, `"Bearer ${FAKE_TOKEN}"`, ` ${FAKE_TOKEN} `]) {
+    assert.equal(cleanToken(pasted), FAKE_TOKEN, pasted);
+  }
+  assert.equal(cleanToken('bearerish-token'), 'bearerish-token');
+  const problem = 'LeanScope did not accept that token.';
+  for (const platform of ['darwin', 'win32', 'linux']) {
+    let shown = '';
+    const spawn = (command, args) => {
+      shown = command === 'powershell.exe' ? Buffer.from(args.at(-1), 'base64').toString('utf16le') : args.join(' ');
+      return { status: 0, stdout: 'Bearer' };
+    };
+    assert.deepEqual(await askToken({ platform, spawn, problem }), { status: 'cancelled' }); // no token in it
+    assert.ok(shown.includes(problem), platform);
+  }
+});
+
+test('--connect asks again after a rejected or another repository\'s token, and gives up after three', async () => {
+  const { connect } = await import('./setup-mcp/connect.mjs');
+  const { CLIENTS } = await import('./setup-mcp/clients/index.mjs');
+  const context = { project: mkdtempSync(join(tmpdir(), 'setup-mcp-')), home: mkdtempSync(join(tmpdir(), 'setup-mcp-home-')), kit };
+  const answers = { good: { ok: true, ids: [5] }, other: { ok: true, ids: [6] }, bad: { ok: false, rejected: true, text: 'rejected' }, down: { ok: false, text: 'no connection' } };
+  const go = async (tokens, options = {}) => {
+    const problems = [];
+    const stored = [];
+    const result = await connect(context, CLIENTS['copilot-cli'], options, {
+      ask: ({ problem }) => {
+        problems.push(problem);
+        const value = tokens.shift();
+        return value ? { status: 'ok', value } : { status: 'cancelled' };
+      },
+      probe: (_url, token) => answers[token],
+      store: (id, token) => (stored.push([id, token]), { ok: true, where: 'a stub' }),
+    });
+    return { code: result.code, problems, stored };
+  };
+  const second = await go(['bad', 'good']);
+  assert.equal(second.code, 0);
+  assert.deepEqual(second.stored, [[5, 'good']]);
+  assert.match(second.problems[1], /did not accept/);
+  const mismatch = await go(['other', 'good'], { repositoryId: 5 });
+  assert.equal(mismatch.code, 0);
+  assert.match(mismatch.problems[1], /opens repository 6.*needs repository 5/);
+  const cancelled = await go(['bad']);
+  assert.deepEqual([cancelled.code, cancelled.stored], [2, []]);
+  const never = await go(['bad', 'bad', 'bad', 'good']);
+  assert.deepEqual([never.code, never.problems.length, never.stored], [1, 3, []]);
+  const offline = await go(['down', 'good']); // another token can't fix the network
+  assert.deepEqual([offline.code, offline.problems.length], [1, 1]);
 });
 
 test('--name is the old name of --repository-path-name and still works; free text becomes a slug', () => {

@@ -18,6 +18,9 @@ import { storeToken } from './token-store.mjs';
 /** Exit codes the quickstart skill acts on. */
 export const EXIT = { ok: 0, error: 1, cancelled: 2, choose: 3 };
 
+/** How often the window asks before it gives up on wrong tokens. */
+const ATTEMPTS = 3;
+
 /**
  * Returns { code, lines, options?, repositoryPathName?, stored? }. With code 0, `options` carries the
  * `repositoryPathName` (as a slug) and `repositoryId` the server is written with; `repositoryPathName`
@@ -32,23 +35,32 @@ export async function connect(context, client, options, deps = {}) {
   // Which repository the project expects: the one named on the command line, else its note.
   const expected = options.repositoryId ?? noteRepository(context.project);
 
-  const answer = await (deps.ask ?? askToken)({ platform: deps.platform, stubFile: deps.stubFile, tty: options.tty });
-  if (answer.status === 'cancelled') {
-    say('–', 'Cancelled: no token was entered. Nothing was changed.');
-    return done(EXIT.cancelled);
-  }
-  if (answer.status !== 'ok') {
-    say('✗', `No window could ask for the token here: ${answer.reason}.`);
-    say('', `  Run this in a terminal instead (it asks there, masked): node ${join(context.kit, 'scripts', 'setup-mcp.mjs')} --connect --tty --clients ${client.id} --project ${context.project}`);
-    return done(EXIT.error);
-  }
-  const token = answer.value;
-
+  // A wrong token is asked for again in the same window, with the reason, instead of ending here.
   const admin = SERVERS.find((s) => s.name === 'leanscope-admin');
-  const result = await (deps.probe ?? probe)(deps.probeUrl ?? url(admin), token, deps.fetch, admin.name);
+  let token;
+  let result;
+  let problem;
+  for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
+    const answer = await (deps.ask ?? askToken)({ platform: deps.platform, stubFile: deps.stubFile, tty: options.tty, problem });
+    if (answer.status === 'cancelled') {
+      say('–', `Cancelled: ${problem ? `no other token was entered (${problem})` : 'no token was entered'}. Nothing was changed.`);
+      return done(EXIT.cancelled);
+    }
+    if (answer.status !== 'ok') {
+      say('✗', `No window could ask for the token here: ${answer.reason}.`);
+      say('', `  Run this in a terminal instead (it asks there, masked): node ${join(context.kit, 'scripts', 'setup-mcp.mjs')} --connect --tty --clients ${client.id} --project ${context.project}`);
+      return done(EXIT.error);
+    }
+    token = answer.value;
+    result = await (deps.probe ?? probe)(deps.probeUrl ?? url(admin), token, deps.fetch, admin.name);
+    if (result.rejected) problem = 'LeanScope did not accept that token.';
+    else if (result.ok && expected !== undefined && result.ids.length > 0 && !result.ids.includes(expected)) {
+      problem = `That token opens repository ${result.ids.join(', ')}, but this project needs repository ${expected}.`;
+    } else break; // accepted, or an error another token can't fix
+  }
   if (!result.ok) {
     say('✗', `LeanScope checked the token: ${result.text}`);
-    if (result.rejected) say('', '  Copy a fresh personal team-repos access token at https://app.leanscope.ai/ (avatar, top-right) and connect again. Nothing was changed.');
+    if (result.rejected) say('', `  It was asked for ${ATTEMPTS} times. Copy a fresh personal team-repos access token at https://app.leanscope.ai/ (avatar, top-right) and connect again. Nothing was changed.`);
     return done(EXIT.error);
   }
 
