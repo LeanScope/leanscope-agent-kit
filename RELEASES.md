@@ -1,6 +1,6 @@
 # Release notes
 
-## 0.9.0 — 2026-12-17
+## 0.9.0 — 2026-12-18
 
 - **Setup gives the project its own server, without any flag.** *"Set up LeanScope in this
   project"* now ends with one server bound to the project's repository,
