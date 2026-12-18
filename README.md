@@ -17,9 +17,10 @@ your keys in memory for a session and never stores them.
    [Codex](#openai-codex) or [Cursor](#cursor).
 2. Open your project (an empty folder is fine), start a **new** chat with your agent and type:
 
-   > I want to use the LeanScope agent kit
+   > Use the leanscope-quickstart skill to get me started with LeanScope
 
-That starts the quickstart: your agent checks the connection, helps you set it up if needed, and
+The sentence names the skill, so your agent doesn't go looking through other LeanScope tools first.
+The quickstart then takes over: your agent checks the connection, helps you set it up if needed, and
 then asks what you want to build. If nothing LeanScope-specific happens, the plugin isn't loaded in
 this chat: check step 1. In Claude Code you can also start it directly with
 `/leanscope-agent-kit:leanscope-quickstart`.
@@ -146,7 +147,7 @@ For *Local* sessions:
    `https://github.com/leanscope/leanscope-agent-kit` (or add `"chat.plugins.marketplaces": ["leanscope/leanscope-agent-kit"]`
    to your settings). VS Code also discovers the skills when this repository is cloned into
    `.agents/skills`.
-2. Ask your agent *"Set up LeanScope in this project."* It writes `.vscode/mcp.json` for you (or run
+2. Ask your agent *"Use the leanscope-quickstart skill to set up LeanScope in this project."* It writes `.vscode/mcp.json` for you (or run
    `npx -y github:leanscope/leanscope-agent-kit --clients vscode` yourself). A plugin can't ask for secrets
    (the Agent Plugins format has no inputs), which is why the servers live in your project. Then
    Command Palette → **MCP: List Servers**, start the `leanscope-*` servers: VS Code asks for your
@@ -189,7 +190,7 @@ or 0.3.1 with its root `mcp.json`): update it.
 
 ## 3. First steps
 
-Tell your agent: *"I want to use the LeanScope agent kit."* Once the servers work, just ask for what you
+Tell your agent: *"Use the leanscope-quickstart skill to get me started with LeanScope."* Once the servers work, just ask for what you
 want: the agent goes straight to work, without setup questions. Otherwise it first asks which
 client you use (VS Code Local or Copilot session, Claude Code, Copilot CLI, Codex, Cursor), checks
 each server, and sets up the project's own server: you only paste your token into the window it

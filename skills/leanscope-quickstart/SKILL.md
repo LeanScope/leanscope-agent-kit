@@ -1,6 +1,6 @@
 ---
 name: leanscope-quickstart
-description: Use to set up or repair the LeanScope connection — when the user wants to start with this agent kit ("I want to use the LeanScope agent kit"), asks to set up, connect or install LeanScope or the kit (it gives the project its own server, bound to its repository; the user only enters their token, in a masked window), wants separate LeanScope servers for several repositories, or when a LeanScope MCP tool is missing or a call fails with a rejected token, a wrong repository or a connection error. Not for ordinary LeanScope tasks (choreos, personas, scenarios) while the LeanScope tools work — use model-a-choreo, run-a-choreo or write-a-worker directly then. Asks which client the kit is for, checks the connection, and fixes it.
+description: Use to set up or repair the LeanScope connection. Read it BEFORE calling any LeanScope tool, also when leanscope-* MCP servers are already registered, if the user wants to use or start with this agent kit ("I want to use the LeanScope agent kit") or asks to set up, connect or install LeanScope: registered tools don't prove that the token works. Also use it as soon as a LeanScope MCP tool is missing or a call fails with "LeanScope did not accept the token", a wrong repository or a connection error, and for separate servers for several repositories. It checks the token first, has the user re-enter a rejected one in a masked window, and gives a project without a connection its own server. Not for ordinary LeanScope tasks (choreos, personas, scenarios) while the LeanScope tools work — use model-a-choreo, run-a-choreo or write-a-worker directly then.
 ---
 
 # LeanScope quickstart
@@ -37,9 +37,13 @@ Three rules for the whole skill:
 
 Most sessions start with the kit already set up. **Check that first, before step 0.** Which
 server: the one the project's `AGENTS.md` names under `## LeanScope` (`leanscope-<repositoryPathName>-<id>`,
-see *One server per repository*), otherwise the kit's own `leanscope-admin`. **No other server
-counts**, see *Account connectors* below. If its tools are in your tool list,
-call `get_credential_permissions` there. If it returns `repositoryIds`, the kit works: say so in
+see *One server per repository*), otherwise the kit's own `leanscope-admin`, otherwise a repository
+server `leanscope-<repositoryPathName>-<id>` that is registered without a note. With several of those,
+ask which one belongs to this project; with one, name its repository and offer the note. **No other
+server counts**, see *Account connectors* below. If its tools are in your tool list,
+call `get_credential_permissions` there, **as the first LeanScope call**: not
+`get_server_instructions`, `get_platform_context`, `search_schema` or `show_entities`. Those can
+answer, or fail with an unrelated error, while the token is rejected. If it returns `repositoryIds`, the kit works: say so in
 one line ("LeanScope is connected, repository …", with its path name when you got one; without a
 project note, add that the connection comes from the user's own kit setup, not from this project)
 and go straight to step 3 and step 4. Don't ask
@@ -48,7 +52,8 @@ An existing, working configuration is never a reason to set up again.
 
 If it returns a repository other than the one the project's note expects, that is a **wrong
 repository** (step 1), not a missing setup. Only when the tools are missing, or that call fails,
-continue with step 0.
+continue with step 0. If it says the token is rejected, the server is set up and only the token is
+wrong: after step 0, go to *Token rejected: enter it again*.
 
 ### Account connectors are not this project's connection
 
@@ -128,12 +133,12 @@ Each server is in one of three states. Tell the user which one, because the fixe
   mismatch: the variable holds another repository's token, or the user is in the wrong project.
   Say exactly that, with both ids. Don't run the setup again, don't add a configuration, and don't
   query or write anything until it is fixed. The fix is the right repository's token in that variable
-  (*Secrets*), then a reload.
+  (*Token rejected: enter it again*), then a reload.
 - **configured but failing**: the tool exists, or the client lists the server, but the call or the
   start fails. That's authentication or startup, not missing configuration: don't run the setup
   again, and don't add a second configuration. Run `--check` (step 2) and name the cause:
   - **401/403, a rejected token, or a server that won't start because a variable is empty**: the
-    token is missing or wrong where this client reads it (step 2, *Secrets*).
+    token is missing or wrong where this client reads it (step 2, *Token rejected: enter it again*).
   - **the literal text `${input:…}` or `${…}` in an error, or "unsupported" next to the server**:
     the client can't resolve that reference. You are in a session that doesn't prompt: recheck
     step 0.
@@ -181,6 +186,31 @@ Run by you, `--check` sees the client's own environment. **"not set in this shel
 Spotlight, or not restarted): the file is fine, and only the reload step (below) is needed.
 `--check` then also tests the token from the profile, read by an interactive shell and never
 printed: "ok, the token reaches repository …" confirms it.
+
+### Token rejected: enter it again
+
+The server is registered, but LeanScope doesn't accept its token. Don't call other LeanScope tools
+in the meantime, and don't send the user to a file to edit: on macOS the shell profile holds only a
+Keychain lookup, not the token.
+
+1. Run `--check --clients <id> --repository <repositoryId>` (without `--repository` for the generic
+   servers). The id is the number at the end of the server's name. If it says the **stored token
+   works**, the client runs with an old or empty value: only the reload is missing. Pass that on,
+   and don't ask for the token again.
+2. Otherwise the token has to be replaced, by client:
+   - **Copilot (CLI and VS Code Copilot session), Cursor, Codex, repository server:** say that a
+     masked window will ask for a fresh token (app.leanscope.ai → avatar, top-right, with that
+     repository open), then run it yourself, with a long timeout:
+     `node <kit>/scripts/setup-mcp.mjs --connect --clients <id> --repository <repositoryId>`.
+     It tests the token first and replaces the stored one only if LeanScope accepts it.
+   - **VS Code, Local session:** VS Code saved the token and doesn't ask again, so neither a restart
+     nor `--connect` replaces it. Pass on the step `--check` prints: in `.vscode/mcp.json` (no
+     secret in it), hover the `= **********` after `${input:leanscope-token-<repositoryId>}`, click
+     **Edit**, enter the token, then restart the server.
+   - **Claude Code:** `/plugin configure leanscope-agent-kit@leanscope`.
+   - **Generic servers** elsewhere: the steps `--check` prints.
+3. Reload (below), then call `get_credential_permissions` again. Only when it returns
+   `repositoryIds`, go on.
 
 ### Run the setup
 

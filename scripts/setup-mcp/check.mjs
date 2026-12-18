@@ -10,7 +10,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { MARKETPLACE, MCP_HOST, MCP_HOST_ALIASES, PLUGIN, repositoryOfServer, secret, serversFor, url } from './catalog.mjs';
+import { MARKETPLACE, MCP_HOST, MCP_HOST_ALIASES, PLUGIN, repositoryOfServer, repositoryTokenInput, secret, serversFor, url } from './catalog.mjs';
 import { leanscopeEntries } from './inspect.mjs';
 import { defaultProfile } from './token-store.mjs';
 
@@ -37,6 +37,14 @@ const RELOAD_WINDOWS = {
 /** What the user does so `clientId` sees a variable that was set after it started. */
 export const reloadStep = (clientId, windows = process.platform === 'win32') =>
   (windows ? RELOAD_WINDOWS : RELOAD)[clientId] ?? (windows ? 'restart the client' : 'restart the client from a new terminal');
+
+/**
+ * How the user replaces a token VS Code has saved for a Local session. VS Code never asks again for
+ * a saved input, so neither a restart nor `--connect` replaces it. The file holds no secret.
+ */
+export const vscodeTokenStep = (file, input) =>
+  `open ${file} in VS Code (it holds no secret), hover the \`= **********\` after \`\${input:${input}}\`, ` +
+  'click "Edit" and enter the token there; then Command Palette → MCP: List Servers → the server → Restart';
 
 /**
  * The PowerShell line that stores `name` as a Windows *user* variable from a masked prompt: the
@@ -75,6 +83,18 @@ export async function check(context, client, options, deps = {}) {
     ? ` --repository-path-name ${options.repositoryPathName} --repository ${options.repositoryId}`
     : '';
 
+  // A repository server's token is stored by --connect (on macOS in the Keychain: the profile only
+  // holds a lookup), so --connect is also what replaces it. Never "edit the value in the profile".
+  const connectCommand = options.repositoryPathName && !client.id.startsWith('claude')
+    ? `node ${setup} --connect --clients ${client.id} --repository ${options.repositoryId} --project ${context.project}`
+    : undefined;
+  const setupStep = connectCommand
+    ? `run the setup; it asks for the token in a masked window: ${connectCommand}`
+    : `run the setup: node ${setup} --clients ${client.id}`;
+  // The setup step already asks for the token: no second step with the same command.
+  const addStep = (step) =>
+    next.includes(step) || (connectCommand && step.includes(connectCommand) && next.includes(setupStep)) || next.push(step);
+
   const TOKEN = secret('token', options);
   const servers = serversFor(options);
   // The server that answers `get_credential_permissions`: admin, or the repository's root server.
@@ -84,7 +104,7 @@ export async function check(context, client, options, deps = {}) {
   if (text === undefined) {
     ok = false;
     say('✗', `${client.name}: ${file} doesn't exist yet.`);
-    next.push(`run the setup: node ${setup} --clients ${client.id}${project}`);
+    addStep(setupStep);
   } else if (client.id === 'claude-code') {
     if (registered.length > 0) say('✓', `Claude Code: ${file} enables the ${PLUGIN}@${MARKETPLACE} plugin (it brings the servers).`);
     else {
@@ -107,7 +127,7 @@ export async function check(context, client, options, deps = {}) {
     ok = false;
     const missing = servers.map((s) => s.name).filter((n) => !registered.includes(n));
     say('✗', `${client.name}: ${file} lacks ${missing.join(', ')}.`);
-    next.push(`run the setup: node ${setup} --clients ${client.id}${project}`);
+    addStep(setupStep);
   }
   // The repository a repository server is bound to.
   const bound = options.repositoryPathName ? options.repositoryId : undefined;
@@ -125,6 +145,13 @@ export async function check(context, client, options, deps = {}) {
   const tokenSet = Boolean(env[TOKEN.env]?.trim());
   const tokenStored = storedIn(TOKEN.env);
 
+  /** How the user replaces a token that is wrong, expired or another repository's. */
+  const replaceToken = () => {
+    if (client.id === 'vscode' && !readsEnv) return vscodeTokenStep(file, bound ? repositoryTokenInput(bound) : 'leanscope-token');
+    if (connectCommand) return `enter a fresh token in the masked window this opens (the agent can run it): ${connectCommand}`;
+    return undefined;
+  };
+
   const edit = (file) => editCommand(file, env);
   /** How the user stores `name`, for this OS. */
   const storeStep = (name, what) =>
@@ -141,9 +168,11 @@ export async function check(context, client, options, deps = {}) {
       '–',
       client.id === 'claude-code'
         ? 'Claude Code keeps the token and keys in its plugin settings, not in the environment.'
-        : "VS Code Local sessions ask for the token in a masked dialog; they don't read the environment.",
+        : "VS Code Local sessions ask for the token in a masked dialog; they don't read the environment, and this check can't see the saved token. " +
+          `If the server rejects it: ${replaceToken()}.`,
     );
   }
+  let startedWithout; // the "only a restart is missing" step; wrong when the stored token fails too
   for (const s of client.envSecrets(options)) {
     const set = Boolean(env[s.env]?.trim());
     const where = storedIn(s.env);
@@ -155,16 +184,17 @@ export async function check(context, client, options, deps = {}) {
     say(mark, `${s.env}: ${set ? 'set' : 'not set'} in this shell, ${stored}.`);
     if (s.required && !set) {
       ok = false;
-      if (where.length === 0) {
+      if (where.length === 0 && connectCommand) {
+        addStep(replaceToken());
+      } else if (where.length === 0) {
         next.push(storeStep(s.env, 'token (from https://app.leanscope.ai/, avatar top-right)'));
         if (windows) next.push(`for an LLM key (optional, needed to run choreos), the same with LEANSCOPE_OPENAI_API_KEY`);
       } else {
-        next.push(
-          windows
-            ? `${s.env} is set for your Windows user, but ${client.name} was started before it was. Nothing needs to change`
-            : `${where[0]} has the variable, but ${client.name} was started without it. ` +
-                'Started from the Dock or Spotlight, VS Code does not hand your shell profile to Copilot sessions. Nothing in the file needs to change',
-        );
+        startedWithout = windows
+          ? `${s.env} is set for your Windows user, but ${client.name} was started before it was. Nothing needs to change`
+          : `${where[0]} has the variable, but ${client.name} was started without it. ` +
+            'Started from the Dock or Spotlight, VS Code does not hand your shell profile to Copilot sessions. Nothing in the file needs to change';
+        next.push(startedWithout);
       }
     }
   }
@@ -180,8 +210,15 @@ export async function check(context, client, options, deps = {}) {
     const where = windows ? 'your Windows user environment' : 'your profile';
     say('–', `Probe skipped: ${TOKEN.env} isn't set in this shell${fromStore ? `, and it could not be read from ${where}` : ''}.`);
   } else {
-    const result = await probe(deps.probeUrl ?? url(probed), token, doFetch, probed.name);
+    const ask = (value) => probe(deps.probeUrl ?? url(probed), value, doFetch, probed.name);
+    const good = (r) => r.ok && (bound === undefined || r.ids.includes(bound));
+    const result = await ask(token);
     const which = fromStore ? `the token in ${tokenStored[0]}` : 'that token';
+    const refused = result.rejected || (result.ok && !good(result));
+    // This process may still carry the old value of a token that was replaced since it started.
+    const newer = refused && readsEnv && tokenSet && tokenStored.length > 0 ? stored(TOKEN.env) : '';
+    const replaced = Boolean(newer) && newer !== token && good(await ask(newer));
+    if (refused && startedWithout) next.splice(next.indexOf(startedWithout), 1);
     if (result.ok && bound !== undefined && !result.ids.includes(bound)) {
       // Accepted, but for another repository: a repository/token mismatch, not a setup problem.
       ok = false;
@@ -190,21 +227,26 @@ export async function check(context, client, options, deps = {}) {
         `${probed.name} with ${which}: token for a different repository. It reaches ${result.ids.join(', ') || '(none)'}, ` +
           `but this server is bound to repository ${bound}.`,
       );
-      next.push(
+      if (!replaced) next.push(
         `put the personal team-repos access token of repository ${bound} into ${TOKEN.env} ` +
           '(https://app.leanscope.ai/, avatar top-right; open that repository first). The configuration is fine: only the token needs to change',
       );
-      next.push(windows ? windowsSetCommand(TOKEN.env) : `in Terminal, run \`${edit(tokenStored[0] ?? profile)}\` and replace the value of ${TOKEN.env}`);
+      if (!replaced) addStep(replaceToken() ?? (windows ? windowsSetCommand(TOKEN.env) : `in Terminal, run \`${edit(tokenStored[0] ?? profile)}\` and replace the value of ${TOKEN.env}`));
     } else {
       say(result.ok ? '✓' : '✗', `${probed.name} with ${which}: ${result.text}`);
       if (!result.ok) ok = false;
     }
-    if (result.rejected) {
-      next.push(
+    if (replaced) {
+      say('✓', `The token stored in ${tokenStored[0]} is newer, and it works: ${client.name} still runs with the old one.`);
+      next.push('nothing needs to be entered again: only the reload is missing');
+    } else if (result.rejected) {
+      const step = replaceToken();
+      if (step) addStep(`get a fresh personal team-repos access token at https://app.leanscope.ai/ (avatar, top-right)`);
+      addStep(step ?? (
         windows
           ? `get a fresh personal team-repos access token at https://app.leanscope.ai/ (avatar, top-right), then in PowerShell (outside VS Code): ${windowsSetCommand(TOKEN.env)}`
-          : `get a fresh personal team-repos access token at https://app.leanscope.ai/ (avatar, top-right); in Terminal, run \`${edit(tokenStored[0] ?? profile)}\` and replace the old value between the quotes, save`,
-      );
+          : `get a fresh personal team-repos access token at https://app.leanscope.ai/ (avatar, top-right); in Terminal, run \`${edit(tokenStored[0] ?? profile)}\` and replace the old value between the quotes, save`
+      ));
     }
     if (!readsEnv && result.ok) {
       say('–', client.id === 'claude-code'

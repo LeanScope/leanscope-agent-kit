@@ -1,5 +1,24 @@
 # Release notes
 
+## 0.9.2 — 2026-12-18
+
+- **The sentence that starts the kit now names the skill:** *"Use the leanscope-quickstart skill to get me
+  started with LeanScope"*. With the old one, an agent could go looking through
+  LeanScope tools that were already registered. The old sentence still works, but less reliably.
+- **The token is checked first.** With LeanScope servers already registered, your agent could skip
+  the quickstart, call other LeanScope tools and only then notice that the token was rejected.
+  *"I want to use the LeanScope agent kit"* now asks for the quickstart in that case too, and the
+  token check comes before any other LeanScope call.
+- **A rejected token is entered again in the masked window.** Your agent opens it for you
+  (`--connect --clients <client> --repository <id>`). `--check` used to send you to your shell profile to
+  replace the value there, where `--connect` had only written a Keychain lookup. In VS Code Local
+  sessions, which keep the token themselves, `--check` says where to change it.
+- **`--check` notices when only a restart is missing**: if your client still runs with an old token
+  and the stored one works, it says so instead of asking for another token.
+- What you have to do: update the plugin, then start a new chat. If your project's `AGENTS.md` has a
+  `## LeanScope` section, let your agent add the new lines: *"`get_credential_permissions` is the
+  first LeanScope call of every session. If the token is rejected, follow `leanscope-quickstart`."*
+
 ## 0.9.1 — 2026-12-18
 
 - **One sentence starts the kit:** *"I want to use the LeanScope agent kit"*. The README now opens

@@ -1,6 +1,6 @@
 {
   "name": "leanscope-agent-kit",
-  "version": "0.9.1",
+  "version": "0.9.2",
   "description": "Model, run and extend LeanScope choreos from your coding agent, on your own repository and LLM keys.",
   "author": { "name": "LeanScope", "url": "https://github.com/leanscope" },
   "homepage": "https://github.com/leanscope/leanscope-agent-kit",
@@ -16,7 +16,7 @@
     "category": "Developer Tools",
     "capabilities": ["Interactive", "Read", "Write"],
     "defaultPrompt": [
-      "Set up LeanScope in this project.",
+      "Use the leanscope-quickstart skill to set up LeanScope in this project.",
       "Run my interview choreo and let me answer the questions."
     ],
     "websiteURL": "https://github.com/leanscope/leanscope-agent-kit"

@@ -317,8 +317,11 @@ function repositoryNote(options, repositoryPathName) {
     '## LeanScope',
     `- MCP server: \`${repositoryServerName(options)}\` (repository ${repositoryId}${label}). Use only this one in this project.`,
     `- Token variable: \`${repositoryTokenEnv(repositoryId)}\` (the name only; the value never goes here)`,
-    `- Before reading or writing, call \`get_credential_permissions\` on that server. If its\n` +
+    `- \`get_credential_permissions\` on that server is the first LeanScope call of every session, before\n` +
+      `  any other of its tools (they can answer, or fail unclearly, with a rejected token). If its\n` +
       `  \`repositoryIds\` lacks ${repositoryId}, stop and report a repository/token mismatch: don't set up again.`,
+    '- Token rejected, the server missing, or the user wants to use or set up the LeanScope agent kit:\n' +
+      '  follow the `leanscope-quickstart` skill before anything else.',
   ].join('\n');
 }
 

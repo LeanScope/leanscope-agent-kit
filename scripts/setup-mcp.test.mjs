@@ -615,10 +615,10 @@ test('account connectors never count as the project\'s connection, in any skill'
   }
 });
 
-test('the README\'s first prompt is one the quickstart\'s description answers to', () => {
-  const prompt = 'I want to use the LeanScope agent kit';
+test('the README\'s first prompt names the quickstart skill; its description still answers to the old one', () => {
+  const prompt = 'Use the leanscope-quickstart skill to get me started with LeanScope';
   const description = read(kit, 'skills', 'leanscope-quickstart', 'SKILL.md').match(/^description: (.*)$/m)[1];
-  assert.ok(description.includes(prompt));
+  assert.ok(description.includes('I want to use the LeanScope agent kit'));
   assert.ok(description.length <= 1024, `description has ${description.length} characters, the limit is 1024`);
   const readme = read(kit, 'README.md');
   assert.ok(readme.indexOf(prompt) > 0 && readme.indexOf(prompt) < readme.indexOf('## 1. The batteries'));
@@ -993,6 +993,58 @@ test('--check --repository finds an entry copied from LeanScope classic, at its 
   }
 });
 
+test('--check: a repository server\'s rejected token is replaced with --connect, never in the profile', async () => {
+  const { check } = await import('./setup-mcp/check.mjs');
+  const { CLIENTS } = await import('./setup-mcp/clients/index.mjs');
+  const home = mkdtempSync(join(tmpdir(), 'setup-mcp-home-'));
+  const context = { project: mkdtempSync(join(tmpdir(), 'setup-mcp-')), home, kit };
+  copilotSetup(home, ['--repository-path-name', 'huk', '--repository', '5'], {});
+  writeFileSync(join(home, '.zshrc'), 'export LEANSCOPE_MCP_TOKEN_5="$(security find-generic-password -s LEANSCOPE_MCP_TOKEN_5 -w 2>/dev/null)"\n');
+  const saved = process.env.COPILOT_HOME;
+  process.env.COPILOT_HOME = join(home, '.copilot');
+  const fetch = async (_url, init) => {
+    const { id, method } = JSON.parse(init.body);
+    if (init.headers.Authorization !== `Bearer ${FAKE_TOKEN}`) return new Response('', { status: 401 });
+    return new Response(JSON.stringify({ jsonrpc: '2.0', id, result: permissions([5])(undefined, method).result }));
+  };
+  const run = async (env, profile) => {
+    const r = await check(context, CLIENTS['copilot-cli'], { repositoryId: 5 }, { env, platform: 'darwin', fetch, profileValue: () => profile });
+    return { ok: r.ok, text: r.lines.join('\n') };
+  };
+  try {
+    // Set or only stored: one window, no profile edit, no "nothing needs to change".
+    for (const { ok, text } of [await run({ LEANSCOPE_MCP_TOKEN_5: 'old' }, 'old'), await run({}, 'old')]) {
+      assert.equal(ok, false);
+      assert.match(text, /--connect --clients copilot-cli --repository 5 /);
+      assert.doesNotMatch(text, /between the quotes|open -e|[Nn]othing (in the file )?needs to/);
+    }
+    // No entry in the file either: the one command is listed once.
+    const bare = await check({ ...context, home: context.project }, CLIENTS.cursor, { repositoryId: 5 }, { env: { LEANSCOPE_MCP_TOKEN_5: 'old' }, platform: 'darwin', fetch });
+    assert.equal(bare.lines.join('\n').match(/--connect/g).length, 1);
+    // Replaced since the client started: only the reload is missing.
+    const stale = await run({ LEANSCOPE_MCP_TOKEN_5: 'old' }, FAKE_TOKEN);
+    assert.equal(stale.ok, false);
+    assert.match(stale.text, /is newer, and it works/);
+    assert.match(stale.text, /then reload/);
+    assert.doesNotMatch(stale.text, /--connect|fresh/);
+    assert.ok(!stale.text.includes(FAKE_TOKEN), 'the value was printed');
+    // VS Code Local sessions keep the token themselves: --connect would not replace it.
+    const local = await check(context, CLIENTS.vscode, { repositoryPathName: 'huk', repositoryId: 5, secrets: 'prompt' }, { env: {}, fetch });
+    assert.match(local.lines.join('\n'), /hover the .*\$\{input:leanscope-token-5\}/);
+  } finally {
+    if (saved === undefined) delete process.env.COPILOT_HOME;
+    else process.env.COPILOT_HOME = saved;
+  }
+});
+
+test('the token check is the first LeanScope call, and the project note says so', () => {
+  const skill = read(kit, 'skills', 'leanscope-quickstart', 'SKILL.md');
+  assert.match(skill.match(/^description: (.*)$/m)[1], /BEFORE calling any LeanScope tool, also when leanscope-\* MCP servers are already registered/);
+  assert.match(skill, /\*\*as the first LeanScope call\*\*/);
+  assert.match(skill, /### Token rejected: enter it again/);
+  assert.match(read(kit, 'AGENTS.md'), /the first LeanScope call of a session is\s+`get_credential_permissions`/);
+});
+
 test('--check on Windows: user environment instead of profiles, a masked PowerShell prompt, no value', async () => {
   const { check } = await import('./setup-mcp/check.mjs');
   const { CLIENTS } = await import('./setup-mcp/clients/index.mjs');
@@ -1003,15 +1055,15 @@ test('--check on Windows: user environment instead of profiles, a masked PowerSh
   const fetch = async () => new Response(JSON.stringify({ jsonrpc: '2.0', id: 1, result: {} }));
   const huk = { repositoryPathName: 'huk', repositoryId: 5 };
   try {
-    // Nowhere: the PowerShell line with the derived name; no profile, no ⌘Q.
-    const none = await check(context, CLIENTS['copilot-cli'], huk, {
+    // Nowhere (generic setup): the PowerShell line; no profile, no ⌘Q.
+    const none = await check(context, CLIENTS['copilot-cli'], {}, {
       env: {}, platform: 'win32', userEnv: () => '', fetch,
     });
     const text = none.lines.join('\n');
     assert.equal(none.ok, false);
     assert.match(text, /not set in your Windows user environment/);
-    assert.match(text, /Read-Host -AsSecureString 'LEANSCOPE_MCP_TOKEN_5'/);
-    assert.match(text, /SetEnvironmentVariable\('LEANSCOPE_MCP_TOKEN_5', .*'User'\)/);
+    assert.match(text, /Read-Host -AsSecureString 'LEANSCOPE_PERSONAL_TEAM_REPOS_ACCESS_TOKEN'/);
+    assert.match(text, /SetEnvironmentVariable\('LEANSCOPE_PERSONAL_TEAM_REPOS_ACCESS_TOKEN', .*'User'\)/);
     assert.doesNotMatch(text, /\.zshrc|⌘Q|setx/);
 
     // Set for the user, but the client started before: restart it; the probe uses that value.
@@ -1111,6 +1163,7 @@ test('--connect: one token → the server leanscope-<repositoryPathName>-<id>, t
   assert.deepEqual(JSON.parse(read(storeLog)), { repositoryId: 2449, length: FAKE_TOKEN.length });
   assert.match(out, /## LeanScope/);
   assert.match(out, /\(repository 2449, Mindline Energy \/ Segmentierung\)/);
+  assert.match(out, /first LeanScope call of every session[^]*Token rejected[^]*`leanscope-quickstart`/);
   assert.match(out, /Next: /);
   assert.doesNotMatch(out, /isn't set in this shell/); // the variable is stored, not missing
   assert.ok(!out.includes(FAKE_TOKEN));

@@ -29,6 +29,9 @@ Rules that always apply:
   never invent others) through the MCP configuration.
 - Never read a file that may hold one (`~/.zshrc`, `~/.bashrc`, `.env`, …), and never tell the user
   to open such a file in VS Code: an open file goes to the chat as context. `--check` looks for you.
+- Registered is not connected: the first LeanScope call of a session is
+  `get_credential_permissions`, before `get_server_instructions`, `show_entities` or any other tool.
+  If it rejects the token, follow the quickstart's *Token rejected: enter it again* at once.
 - If the `leanscope-*` tools already work (`get_credential_permissions` returns a repository), set
   nothing up: no client question, no `--check`, no setup. Only when they are missing or failing,
   first ask which client and session the kit is for (quickstart step 0, a single choice; VS Code
