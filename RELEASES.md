@@ -11,6 +11,9 @@
   your shell profile that reads it from there), as a Windows user environment variable, or in the
   Linux keyring. VS Code Local sessions keep asking in their own dialog. By hand:
   `npx -y github:leanscope/leanscope-agent-kit --connect --clients <client>`.
+- **The Keychain item is named like the variable**, `LEANSCOPE_MCP_TOKEN_<id>` (the manual
+  instructions used to say `leanscope-token-<id>`). `--connect` deletes an old `leanscope-token-<id>`
+  item and rewrites the profile line to read the new one.
 - **The generic setup is the fallback.** One set of servers with one token (`--clients <client>`
   alone) is still there when you ask for it, and it is what Claude Code gets: its plugin carries
   one token, so it has no per-repository servers yet. The quickstart says so.

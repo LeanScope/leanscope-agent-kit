@@ -2,16 +2,18 @@
 // read it, without the value ever appearing in a process's arguments, the shell history or the
 // script's output. Every command gets the value on its stdin.
 //
-//   macOS    the login Keychain (`security -i`, item `leanscope-token-<id>`), and a profile line
+//   macOS    the login Keychain (`security -i`, item `LEANSCOPE_MCP_TOKEN_<id>`, named like the
+//            variable it feeds), and a profile line
 //            that reads it from there: `export LEANSCOPE_MCP_TOKEN_<id>="$(security find-generic-password …)"`
 //   Windows  a user environment variable (HKCU\Environment), set by PowerShell from stdin
-//   Linux    the Secret Service (`secret-tool store`) and a profile line that reads it; without
+//   Linux    the Secret Service (`secret-tool store`, service `LEANSCOPE_MCP_TOKEN_<id>`) and a profile
+//            line that reads it; without
 //            secret-tool, an `export` line with the value in the profile (the manual way, warned)
 
 import { spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { repositoryTokenEnv, repositoryTokenInput } from './catalog.mjs';
+import { repositoryTokenEnv } from './catalog.mjs';
 import { encodePowerShell } from './token-dialog.mjs';
 
 /** The profile a new terminal reads, by login shell. */
@@ -29,7 +31,10 @@ export function storeToken(repositoryId, value, deps = {}) {
   const env = deps.env ?? process.env;
   const home = deps.home;
   const name = repositoryTokenEnv(repositoryId);
-  const item = repositoryTokenInput(repositoryId);
+  // The stored item carries the variable's name, so the two can't be told apart by mistake.
+  const item = name;
+  // Before 0.9.0 the manual instructions named it `leanscope-token-<id>`: that one goes.
+  const oldItem = `leanscope-token-${repositoryId}`;
 
   if (platform === 'win32') {
     const script = `$v = [Console]::In.ReadLine(); [Environment]::SetEnvironmentVariable('${name}', $v, 'User')`;
@@ -52,6 +57,8 @@ export function storeToken(repositoryId, value, deps = {}) {
     if (failed(result) || /error/i.test(result.stderr ?? '')) {
       return { ok: false, reason: `the Keychain refused the token (${why(result)})` };
     }
+    // No secret in these arguments: only the old item's name. A missing old item is fine.
+    run('security', ['delete-generic-password', '-s', oldItem], { encoding: 'utf8', stdio: ['ignore', 'ignore', 'ignore'] });
     setProfileLine(profile, name, `"$(security find-generic-password -s ${item} -w 2>/dev/null)"`);
     return { ok: true, where: `your login Keychain (item ${item}), read by ${profile} into ${name}` };
   }
@@ -62,6 +69,7 @@ export function storeToken(repositoryId, value, deps = {}) {
     stdio: ['pipe', 'ignore', 'pipe'],
   });
   if (!failed(result)) {
+    run('secret-tool', ['clear', 'service', oldItem], { encoding: 'utf8', stdio: ['ignore', 'ignore', 'ignore'] });
     setProfileLine(profile, name, `"$(secret-tool lookup service ${item} 2>/dev/null)"`);
     return { ok: true, where: `your Secret Service keyring (${item}), read by ${profile} into ${name}` };
   }

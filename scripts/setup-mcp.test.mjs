@@ -1148,14 +1148,21 @@ test('token store: the value goes to stdin only, and the profile reads it from t
   storeToken(12, FAKE_TOKEN, { platform: 'darwin', run, home, env }); // again: one line, not two
   const profile = read(home, '.zshrc');
   assert.equal(profile.split('LEANSCOPE_MCP_TOKEN_12=').length, 2);
-  assert.match(profile, /export LEANSCOPE_MCP_TOKEN_12="\$\(security find-generic-password -s leanscope-token-12 -w 2>\/dev\/null\)"/);
+  assert.match(profile, /export LEANSCOPE_MCP_TOKEN_12="\$\(security find-generic-password -s LEANSCOPE_MCP_TOKEN_12 -w 2>\/dev\/null\)"/);
   assert.ok(!profile.includes(FAKE_TOKEN));
   storeToken(12, FAKE_TOKEN, { platform: 'win32', run, home, env });
   for (const call of calls) {
     assert.ok(!call.args.join(' ').includes(FAKE_TOKEN), `${call.command} got the value as an argument`);
-    assert.ok(call.input.includes(FAKE_TOKEN));
+    if (call.args[0] !== 'delete-generic-password') assert.ok(call.input.includes(FAKE_TOKEN));
   }
-  assert.deepEqual(calls.map((c) => c.command), ['security', 'security', 'powershell.exe']);
+  // Stored under the variable's name; the old `leanscope-token-<id>` item is deleted, by name only.
+  assert.match(calls[0].input, /add-generic-password -U -s "LEANSCOPE_MCP_TOKEN_12"/);
+  assert.deepEqual(calls.map((c) => [c.command, c.args[0]]), [
+    ['security', '-i'], ['security', 'delete-generic-password'],
+    ['security', '-i'], ['security', 'delete-generic-password'],
+    ['powershell.exe', '-NoProfile'],
+  ]);
+  assert.deepEqual(calls[1].args, ['delete-generic-password', '-s', 'leanscope-token-12']);
 });
 
 test('token dialog: macOS and Windows windows return the value; cancel is cancel; no window is unavailable', async () => {

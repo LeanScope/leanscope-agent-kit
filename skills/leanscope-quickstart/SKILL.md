@@ -273,9 +273,10 @@ and fills in the variable:
   ```
 
   On macOS the token can stay in the Keychain instead of the file. In Terminal,
-  `security add-generic-password -s leanscope-token-<id> -a "$USER" -w` asks for it, masked.
+  `security add-generic-password -s LEANSCOPE_MCP_TOKEN_<id> -a "$USER" -w` asks for it, masked.
   The profile line is then
-  `export LEANSCOPE_MCP_TOKEN_<id>="$(security find-generic-password -s leanscope-token-<id> -w)"`.
+  `export LEANSCOPE_MCP_TOKEN_<id>="$(security find-generic-password -s LEANSCOPE_MCP_TOKEN_<id> -w)"`.
+  The Keychain item carries the variable's name (`--connect` names it so too).
 - **Windows**: there is no profile file. The variable is a *user* environment variable
   (`--connect` sets `LEANSCOPE_MCP_TOKEN_<id>` this way itself), set in PowerShell (outside
   VS Code) from a masked prompt. Never use `setx`, which puts the value on the
