@@ -11,7 +11,7 @@ A choreo is data in the user's LeanScope repository: a **Scenario** with **Scena
 server runs it (skill `run-a-choreo`). Pass the repository id as `repositoryId` to every
 `leanscope-graphql` tool: the one the user named, otherwise the one in the project's
 `## LeanScope` note, otherwise the one `get_credential_permissions` returns. A repository server
-(`leanscope-<repository>-<repositoryId>`) bound to a repository has the same tools without a `repositoryId`
+(`leanscope-<repositoryPathName>-<repositoryId>`) bound to a repository has the same tools without a `repositoryId`
 parameter: leave it out there.
 
 Read these before writing anything — they are short and they are the contract:
@@ -24,7 +24,7 @@ Read these before writing anything — they are short and they are the contract:
 ## Process
 
 0. **Connected first.** Use the project's LeanScope server: the one its `AGENTS.md` names under
-   `## LeanScope` (`leanscope-<repository>-<repositoryId>`), otherwise the `leanscope-*` servers. Call
+   `## LeanScope` (`leanscope-<repositoryPathName>-<repositoryId>`), otherwise the `leanscope-*` servers. Call
    `get_credential_permissions` once. It returns `repositoryIds` → go on with the task, no setup
    talk. Tools missing, or the token rejected → stop, don't ask about the goal yet, and follow
    `leanscope-quickstart` to get connected. A repository other than the project's note expects →

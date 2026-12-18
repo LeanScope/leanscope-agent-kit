@@ -1,5 +1,33 @@
 # Release notes
 
+## 0.9.0 — 2026-12-17
+
+- **Setup gives the project its own server, without any flag.** *"Set up LeanScope in this
+  project"* now ends with one server bound to the project's repository,
+  `leanscope-<repositoryPathName>-<id>`, for Copilot CLI, VS Code (Local and Copilot sessions), Cursor and
+  Codex (issue #3). You only enter your LeanScope token (usually a personal teamrepos access token), in a small masked window of your OS; the
+  agent never sees it. The kit asks LeanScope which repository the token opens and its path name
+  (`repositoryPathName`: group plus name), and stores the token as `LEANSCOPE_MCP_TOKEN_<id>`: in the macOS Keychain (with a line in
+  your shell profile that reads it from there), as a Windows user environment variable, or in the
+  Linux keyring. VS Code Local sessions keep asking in their own dialog. By hand:
+  `npx -y github:leanscope/leanscope-agent-kit --connect --clients <client>`.
+- **The generic setup is the fallback.** One set of servers with one token (`--clients <client>`
+  alone) is still there when you ask for it, and it is what Claude Code gets: its plugin carries
+  one token, so it has no per-repository servers yet. The quickstart says so.
+- **`--name` is now `--repository-path-name`**, to tell the repository's path name apart from other
+  names. `--name` still works for this release. Free text such as `"Mindline Energy / Segmentierung"`
+  is turned into its slug.
+- **The `## LeanScope` note names the repository's path name**, next to its id.
+- **A long path name is cut at a hyphen**, never in the middle of a word, to stay within 64
+  characters; the id is never cut.
+- **Leftover generic servers.** When the client's file still registers `leanscope-admin`,
+  `leanscope-graphql` and `leanscope-agents` from an earlier setup, `--connect` warns: they load next
+  to the project's own server. `--remove-generic --clients <client>` removes exactly those three
+  (and VS Code inputs nothing else uses), keeps everything else, and honors `--dry-run`. In the
+  Copilot user config, which every project shares, remove them only when no other project uses them.
+- Needs LeanScope MCP server 0.16.4 or later, which returns `repositoryPathName`. A personal service
+  token gets no path name; then the server is named after your project folder.
+
 ## 0.8.0 — 2026-12-16
 
 - **The quickstart no longer interrupts ordinary tasks.** It is for setting up and repairing the

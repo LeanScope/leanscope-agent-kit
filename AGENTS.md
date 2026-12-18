@@ -15,9 +15,10 @@ when the user asks to set up or connect LeanScope, or when a LeanScope tool is m
 | `skills/write-a-worker` | let a step call the user's code |
 
 Three MCP servers: `leanscope-admin` (which repository the token names), `leanscope-graphql`
-(read/write the repository) and `leanscope-agents` (run sessions). A project set up with `--name`
-has one server instead, `leanscope-<repository>-<repositoryId>` (named as in LeanScope classic's MCP
-installation instructions), that offers all three. Its `## LeanScope`
+(read/write the repository) and `leanscope-agents` (run sessions). A project set up with `--connect`
+(or `--repository-path-name`) has one server instead, `leanscope-<repositoryPathName>-<repositoryId>`
+(the repository's path name, group plus name, as the admin channel's `repositoryPathName` gives
+it), that offers all three. Its `## LeanScope`
 section in the project's `AGENTS.md` names it: then use only that one.
 
 Rules that always apply:
@@ -33,6 +34,10 @@ Rules that always apply:
   *Local* and *Copilot* sessions read different files) and set up only that one, with the setup
   script. Never add a workspace-root `.mcp.json` for the `leanscope-*` servers, and never leave an
   empty one behind (`--clean-root` tidies it).
+- The setup default is `scripts/setup-mcp.mjs --connect --clients <id>`: one server for the
+  project's repository. The user enters their token only in the masked window it opens; the script
+  finds the repository and stores the token. The plain `--clients <id>` setup is the fallback (on
+  request, and for Claude Code). See the quickstart's *Run the setup*.
 - The repository id: the one the user names wins; then the project's `## LeanScope` note;
   otherwise ask `get_credential_permissions`. Never ask the user for it: if `leanscope-admin`
   rejects the token, fix the token. A token that reaches another repository than the project

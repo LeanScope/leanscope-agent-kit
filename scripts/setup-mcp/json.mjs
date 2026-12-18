@@ -14,7 +14,7 @@ export function parse(text, file) {
 
 /**
  * Merge our servers into `config[rootKey]`, keeping every other server and key. A repository
- * server replaces any entry for the same repository under another name (`leanscope-<repository>-<id>`,
+ * server replaces any entry for the same repository under another name (`leanscope-<repositoryPathName>-<id>`,
  * e.g. one copied from LeanScope classic with a longer name): one server per repository.
  */
 export function mergeServers(config, rootKey, servers) {

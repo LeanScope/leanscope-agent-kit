@@ -9,7 +9,7 @@ import copilotCli from './clients/copilot-cli.mjs';
 
 const OURS = new Set(SERVERS.map((s) => s.name));
 
-/** One of the kit's servers: the default three, or a repository server `leanscope-<repository>-<id>`. */
+/** One of the kit's servers: the default three, or a repository server `leanscope-<repositoryPathName>-<id>`. */
 export const isOurs = (name) => OURS.has(name) || repositoryOfServer(name) !== undefined;
 
 /** What a `${…}` in one of our headers may name: a catalog variable, a kit input, a plugin option. */

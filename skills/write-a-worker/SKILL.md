@@ -54,7 +54,7 @@ Keep the path hard to guess (`WORKER_PATH`): anyone who knows the URL can call i
 Pass the repository id as `repositoryId` to every `leanscope-graphql` tool: the one the user
 named, otherwise the one in the project's `## LeanScope` note, otherwise the one
 `get_credential_permissions` returns. On a repository server bound to a repository
-(`leanscope-<repository>-<repositoryId>`), the tools take no `repositoryId`: leave it out.
+(`leanscope-<repositoryPathName>-<repositoryId>`), the tools take no `repositoryId`: leave it out.
 
 1. A worker resource `W` (written under the input key `equipments`, see write rule 12) whose `parameters` declare its arguments — each
    `{ _guid: <new UUID>, key: "<argument>", value: "<what it means>" }`.

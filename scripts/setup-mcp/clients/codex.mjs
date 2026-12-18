@@ -3,14 +3,14 @@
 //
 // Rather than parse and re-serialise a TOML file this script doesn't own, it owns ONE block between
 // two marker lines and replaces exactly that block on every run. The rest of the file is never
-// touched or reformatted. A repository server (`--name`) gets a block of its own per repository,
+// touched or reformatted. A repository server (`--repository-path-name`) gets a block of its own per repository,
 // so sets never overwrite each other, and a new name for the same repository replaces it.
 
 import { join } from 'node:path';
 import { secret, selectedSecrets, serversFor, url } from '../catalog.mjs';
 
 const markers = (options) => {
-  const tag = options.name ? `leanscope agent-kit repository ${options.repositoryId}` : 'leanscope agent-kit';
+  const tag = options.repositoryPathName ? `leanscope agent-kit repository ${options.repositoryId}` : 'leanscope agent-kit';
   return { begin: `# >>> ${tag} (managed by scripts/setup-mcp.mjs) >>>`, end: `# <<< ${tag} <<<` };
 };
 

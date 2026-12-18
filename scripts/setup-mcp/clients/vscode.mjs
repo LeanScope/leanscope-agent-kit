@@ -9,9 +9,9 @@ import { DEFAULT_PROMPTED_KEYS, repositoryTokenInput, renderServers, selectedSec
 import { mergeServers, parse, stringify } from '../json.mjs';
 
 const INPUT_PREFIX = 'leanscope-';
-// A repository server's token (`--name`) gets its own input, named after its repository; the LLM keys are shared.
+// A repository server's token (`--repository-path-name`) gets its own input, named after its repository; the LLM keys are shared.
 const inputId = (secret, options) =>
-  options.name && secret.id === 'token' ? repositoryTokenInput(options.repositoryId) : `${INPUT_PREFIX}${secret.id}`;
+  options.repositoryPathName && secret.id === 'token' ? repositoryTokenInput(options.repositoryId) : `${INPUT_PREFIX}${secret.id}`;
 
 const keysFor = (options) =>
   options.keys ?? (options.secrets === 'env' ? undefined : DEFAULT_PROMPTED_KEYS);

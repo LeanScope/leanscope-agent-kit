@@ -1,6 +1,6 @@
 ---
 name: leanscope-quickstart
-description: Use to set up or repair the LeanScope connection — when the user asks to set up, connect or install LeanScope or this agent kit, wants separate LeanScope servers for several repositories, or when a LeanScope MCP tool is missing or a call fails with a rejected token, a wrong repository or a connection error. Not for ordinary LeanScope tasks (choreos, personas, scenarios) while the LeanScope tools work — use model-a-choreo, run-a-choreo or write-a-worker directly then. Asks which client the kit is for, checks the connection, and fixes it.
+description: Use to set up or repair the LeanScope connection — when the user asks to set up, connect or install LeanScope or this agent kit (it gives the project its own server, bound to its repository; the user only enters their token, in a masked window), wants separate LeanScope servers for several repositories, or when a LeanScope MCP tool is missing or a call fails with a rejected token, a wrong repository or a connection error. Not for ordinary LeanScope tasks (choreos, personas, scenarios) while the LeanScope tools work — use model-a-choreo, run-a-choreo or write-a-worker directly then. Asks which client the kit is for, checks the connection, and fixes it.
 ---
 
 # LeanScope quickstart
@@ -36,8 +36,8 @@ Three rules for the whole skill:
 ## Already connected? Skip the setup
 
 Most sessions start with the kit already set up. **Check that first, before step 0.** Which
-server: the one the project's `AGENTS.md` names under `## LeanScope` (`leanscope-<repository>-<id>`,
-see *Several LeanScope repositories*), otherwise `leanscope-admin`. If its tools are in your tool list,
+server: the one the project's `AGENTS.md` names under `## LeanScope` (`leanscope-<repositoryPathName>-<id>`,
+see *One server per repository*), otherwise `leanscope-admin`. If its tools are in your tool list,
 call `get_credential_permissions` there. If it returns `repositoryIds`, the kit works: say so in
 one line ("LeanScope is connected, repository …") and go straight to step 3 and step 4. Don't ask
 the client question, don't run `--check` or the setup, and don't touch any config file.
@@ -133,7 +133,8 @@ read or written. Fix the connection first (step 2), then ask.
 ## 2. Fix what is missing
 
 **Never ask the user to paste a token or key into the chat**, and never write one into a file.
-Several LeanScope repositories? Read *Several LeanScope repositories* below first.
+The setup gives the project **its own server**, bound to its repository (*One server per
+repository* below), unless the user asks for one server for all repositories.
 
 ### Diagnose first: `--check`
 
@@ -161,15 +162,64 @@ printed: "ok, the token reaches repository …" confirms it.
 ### Run the setup
 
 When step 1 found a server **not configured**, **run the setup yourself; don't hand the user a
-command.** It writes references to the secrets, never a secret, and keeps every other server in the
-file. Tell the user which file it wrote, and relay its `!` warnings. Run it from the user's project
-folder (it is the default `--project`). Add `--dry-run` first when the file already exists, to
-preview the change:
+command.** The user doesn't need to know any flag, repository id or variable name: their token is
+the only thing they enter, and they enter it in a window of their OS, never in the chat.
 
-- If this skill sits in a full copy of the kit (a plugin install or a clone), the script is
-  `../../scripts/setup-mcp.mjs`, relative to this `SKILL.md`:
-  `node <that path> --clients <id>`.
-- Otherwise, with no copy of the kit at hand: `npx -y github:leanscope/leanscope-agent-kit --clients <id>`.
+`<kit>` is two folders up from this `SKILL.md` (a plugin install or a clone). Without a copy of the
+kit, use `npx -y github:leanscope/leanscope-agent-kit` instead of `node <kit>/scripts/setup-mcp.mjs`.
+Run it from the user's project folder (the default `--project`).
+
+**The default: the project's own server.** For every client except Claude Code. Say in one or two
+plain sentences what happens, then run it, with a long timeout (10 minutes: the user may first have
+to fetch the token):
+
+> This project gets its own LeanScope connection, bound to its repository, so nothing can
+> accidentally touch another one. A small window will now ask for your LeanScope token
+> (app.leanscope.ai → avatar, top-right). It goes straight to your system's keychain or settings;
+> I never see it.
+
+```sh
+node <kit>/scripts/setup-mcp.mjs --connect --clients <id>
+```
+
+The script opens a masked window (macOS dialog, Windows dialog, Linux zenity/kdialog), asks
+LeanScope which repository the token opens (`repositoryIds`) and its path name
+(`repositoryPathName`: group plus name, in one string), stores the token
+as `LEANSCOPE_MCP_TOKEN_<id>` (macOS Keychain plus a line in the shell profile that reads it,
+Windows user environment variable, Linux keyring), and writes one server,
+`leanscope-<repositoryPathName>-<id>`, e.g. `leanscope-mindline-energy-segmentierung-2449`.
+repositoryPathName and repositoryId are all that identifies it. It never prints the token. Relay its result by exit code:
+
+- **0, done**: name the server and the file it wrote, pass on its `Next:` reload step as it is, and
+  offer the `## LeanScope` section it printed for the project's `AGENTS.md` (*One server per
+  repository*). If it warns that the file **still registers the generic servers**
+  (`leanscope-admin`, `-graphql`, `-agents`), say so and offer to remove them. Run the
+  `--remove-generic` command it prints only once the user agrees, with `--dry-run` first. In the
+  Copilot config (`~/.copilot/mcp-config.json`, shared by every project) ask first whether another
+  project still uses them.
+- **2, cancelled**: the user closed the window. Ask whether to try again; change nothing.
+- **3, several repositories** (a personal service token, which opens more than one and comes
+  without a path name): its last line is `{"choose":[{"id": …}, …]}`. Ask **one** single-choice
+  question with those ids, then run it again with `--repository <the chosen id>`. The window asks for the token once more.
+- **1, an error**: relay its `✗` line. A rejected token or a repository/token mismatch (the project
+  note expects another repository) means a different token, not another setup. If no window can
+  open (a Linux machine without a desktop), it prints one command with `--tty` for the user to
+  run in their own terminal: pass that on as it is.
+
+In a **VS Code Local** session the script stores nothing: VS Code asks for the token itself, in
+its own masked dialog, when the server starts, so the user enters it a second time there.
+
+**The fallback: one server for all repositories.** Only when the user asks for it explicitly, and
+always for **Claude Code**: its plugin carries one set of servers with one token, so it can't have
+a server per repository yet. Tell a Claude Code user exactly that in one sentence. Add `--dry-run`
+first when the file already exists, to preview the change:
+
+```sh
+node <kit>/scripts/setup-mcp.mjs --clients <id>
+```
+
+It writes references to the secrets, never a secret, and keeps every other server in the file.
+Tell the user which file it wrote, and relay its `!` warnings.
 
 For Claude Code, `claude-code` enables the kit's plugin, which brings the servers. Claude Code offers
 the install on the next session start (you can't run `/plugin` yourself), asks for the secrets and
@@ -203,6 +253,9 @@ the user to update it (README, *GitHub Copilot in VS Code*), then reload the win
 
 ### Secrets
 
+**`--connect` stores the project's token for the user**: they only enter it in the window. Everything
+below is for the fallback setup, the LLM keys, and repairs.
+
 Where a client reads the environment, these are the variables, exactly as `.env.example` names
 them (a repository server's token: `LEANSCOPE_MCP_TOKEN_<id>`, see below). The user sets them
 themselves; you never see or write the values. A project `.env` is not read by any MCP client.
@@ -223,8 +276,9 @@ and fills in the variable:
   `security add-generic-password -s leanscope-token-<id> -a "$USER" -w` asks for it, masked.
   The profile line is then
   `export LEANSCOPE_MCP_TOKEN_<id>="$(security find-generic-password -s leanscope-token-<id> -w)"`.
-- **Windows**: there is no profile file. The variable is a *user* environment variable, set in
-  PowerShell (outside VS Code) from a masked prompt. Never use `setx`, which puts the value on the
+- **Windows**: there is no profile file. The variable is a *user* environment variable
+  (`--connect` sets `LEANSCOPE_MCP_TOKEN_<id>` this way itself), set in PowerShell (outside
+  VS Code) from a masked prompt. Never use `setx`, which puts the value on the
   command line:
 
   ```powershell
@@ -260,16 +314,19 @@ reloads its servers. Tell the user the step for **their** client, as a command w
 Then check again (step 1). Still no tools → configuration is missing for this session: recheck
 step 0. Tools there but failing → authentication or startup: run `--check` again.
 
-## Several LeanScope repositories
+## One server per repository
 
-For a user who works with several LeanScope repositories, each with its own token, give each
-repository its **own server**: `--name <repository> --repository <id>`, with the repository's name
-and id. Both are needed: the server and its token variable are named after the repository. The id is the one the user named, the one in a
-URL they copied from LeanScope classic (`…/mcp/<id>`), or the one `get_credential_permissions`
-returns for their token. Run the setup for the client from step 0:
+This is what `--connect` sets up (*Run the setup*), and what keeps several LeanScope repositories
+apart. `--connect` finds the repositoryPathName and repositoryId from the token. Without the
+window, the same server can be written with
+`--repository-path-name <repositoryPathName> --repository <id>`, when both are known: the ones the
+user named, or the id in a URL they copied from LeanScope classic (`…/mcp/<id>`). Free text such
+as `"Mindline Energy / Segmentierung"` is turned into its slug. (`--name` is the old name of
+`--repository-path-name` and still works.) The user then
+stores the token themselves (*Secrets*):
 
 ```sh
-node <kit>/scripts/setup-mcp.mjs --clients <id> --name huk-erfassung --repository 2514
+node <kit>/scripts/setup-mcp.mjs --clients <id> --repository-path-name huk-erfassung --repository 2514
 ```
 
 It writes **one** server, `leanscope-huk-erfassung-2514`, that offers the admin, graphql and agents
@@ -278,16 +335,17 @@ tools together. Bound to the repository (`https://mcp.leanscope.ai/mcp/2514`), i
 token lives in `LEANSCOPE_MCP_TOKEN_2514`. The LLM keys stay the shared `LEANSCOPE_*_API_KEY`
 variables. Another repository gets its own server next to it: nothing is overwritten.
 
-These are the names LeanScope classic's MCP installation instructions use: server
-`leanscope-<repository>-<id>` (the repository's name; at most 64 characters: the setup cuts the
-name, never the id), token `LEANSCOPE_MCP_TOKEN_<id>`. So a user who **copied an entry from
+The names: server `leanscope-<repositoryPathName>-<id>` (at most 64 characters: the setup cuts the
+path name, never the id), token `LEANSCOPE_MCP_TOKEN_<id>`, as in LeanScope classic's MCP
+installation instructions. So a user who **copied an entry from
 LeanScope classic** already has the repository's server: the id identifies it, whatever the name
 part says.
 
 - It works (`get_credential_permissions` answers): nothing to set up. Use it.
 - It fails: `--check --clients <id> --repository <id>` finds that entry and tests it. Its host
-  `https://api.leanscope.ai` is fine. Rerunning the setup with `--name` and the same `--repository`
-  replaces the entry; the full name copied from classic also works as `--name`.
+  `https://api.leanscope.ai` is fine. `--connect` (or `--repository-path-name` with the same
+  `--repository`) replaces the entry; the full name copied from classic also works as
+  `--repository-path-name`.
 
 Where it lands, per client (only files that client reads):
 
@@ -296,7 +354,7 @@ Where it lands, per client (only files that client reads):
 | VS Code, Local session | the project's `.vscode/mcp.json` | masked prompt (input `leanscope-token-<id>`); with `--secrets env` `LEANSCOPE_MCP_TOKEN_<id>`, as LeanScope classic writes it |
 | VS Code, Copilot session; Copilot CLI | `~/.copilot/mcp-config.json` (user-level: every repository's server is listed there, each with its own variable) | `LEANSCOPE_MCP_TOKEN_<id>` (*Secrets*) |
 | Cursor / Codex | the project's `.cursor/mcp.json` / `.codex/config.toml` | `LEANSCOPE_MCP_TOKEN_<id>` |
-| Claude Code | not yet: its plugin carries one token | — |
+| Claude Code | not yet: its plugin carries one token (use the fallback setup) | — |
 
 Because Copilot lists every repository's server in every local project, the project has to say
 which one it uses. After the setup, the script prints a short `## LeanScope` section: the server, the

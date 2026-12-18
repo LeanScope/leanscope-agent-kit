@@ -4,9 +4,13 @@
 //   npx -y github:leanscope/leanscope-agent-kit --clients <ids> [options]     (no clone needed)
 //   node scripts/setup-mcp.mjs --clients <ids> [--project <dir>] [--secrets prompt|env]
 //                              [--keys openai,anthropic,mistral,google,elevenlabs,typesafe] [--dry-run]
-//                              [--name <repository> --repository <id>]
+//                              [--repository-path-name <repositoryPathName> --repository <id>]
+//   node scripts/setup-mcp.mjs --connect --clients <id> [--repository-path-name <repositoryPathName>] [--repository <id>] [--tty]
+//                              (the default setup: one server for this project's repository)
 //   node scripts/setup-mcp.mjs --check --clients <id> [--repository <id>]   (diagnose, writes nothing)
 //   node scripts/setup-mcp.mjs --clean-root [--dry-run]     (tidy a workspace-root .mcp.json)
+//   node scripts/setup-mcp.mjs --remove-generic --clients <id> [--dry-run]
+//                              (drop the generic three servers once a repository server replaces them)
 //
 //   --project  the user's project. Default: the current directory.
 //   --clients  vscode (VS Code *Local* sessions, .vscode/mcp.json), copilot-cli (Copilot CLI and
@@ -27,12 +31,28 @@
 //   --clean-root  removes only the leanscope-* servers and inputs from the workspace-root
 //              `.mcp.json` (which the kit never writes) and deletes the file if nothing is left.
 //              Honors --dry-run.
-//   --name     the repository's name, for a server of its own (people with several LeanScope
-//              repositories): ONE server (the MCP root channel: admin, graphql and agents
-//              together), named as in LeanScope classic's MCP installation instructions:
-//              `leanscope-<repository>-<id>`, at most 64 characters (the name part is cut). Its token is in LEANSCOPE_MCP_TOKEN_<id>
-//              (VS Code Local sessions prompt for it instead). The full server name copied from
-//              LeanScope classic works as --name too. Needs --repository. Other repositories'
+//   --connect  the default setup, for ONE client: opens a masked window of the OS that asks for
+//              the user's LeanScope token (`--tty`: a masked prompt in this terminal instead),
+//              asks leanscope-admin which repository it opens (`repositoryIds`) and that
+//              repository's path name (`repositoryPathName`: group plus name), stores the token as LEANSCOPE_MCP_TOKEN_<id> (macOS Keychain, Windows user
+//              environment, Linux Secret Service; each with the value on stdin, never in an
+//              argument), then writes the repository's server as with --repository-path-name/
+//              --repository, named `leanscope-<repositoryPathName>-<id>`. The token is never printed.
+//              Exit codes: 0 done, 1 error, 2 cancelled, 3 the token opens several repositories
+//              (a personal service token, which gets no path name): the output's last line is
+//              {"choose":[{"id":…}]}; connect again with --repository <id>.
+//              Not for claude-code (its plugin carries one token).
+//   --remove-generic  removes leanscope-admin, leanscope-graphql and leanscope-agents (the generic
+//              setup, one token for every repository) from ONE client's file, and nothing else:
+//              repository servers, other servers and their inputs stay; the file is deleted only
+//              when nothing is left. `--connect` warns when they are still there. Honors --dry-run.
+//   --repository-path-name  the repository's path name (group plus name, as the admin channel's
+//              `repositoryPathName` gives it; free text is turned into a slug), for a server of its
+//              own: ONE server (the MCP root channel: admin, graphql and agents together), named
+//              `leanscope-<repositoryPathName>-<id>`, at most 64 characters (the path name part is
+//              cut). Its token is in LEANSCOPE_MCP_TOKEN_<id> (VS Code Local sessions prompt for it
+//              instead). The full server name copied from LeanScope classic works too. `--name` is
+//              the old name and still works for this release. Needs --repository. Other repositories'
 //              servers are kept; an entry for the same repository is replaced. Not for claude-code.
 //   --repository  the repository the server is bound to (`/mcp/<id>`): no tool takes a
 //              repositoryId, and a token for another repository fails instead of reading the wrong
@@ -51,8 +71,10 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { REPOSITORY_NAME, SECRETS, repositoryServerName, repositorySlug, repositoryTokenEnv } from './setup-mcp/catalog.mjs';
-import { check } from './setup-mcp/check.mjs';
+import { REPOSITORY_PATH_NAME, SECRETS, repositoryPathNameSlug, repositoryServerName, repositoryTokenEnv, slugify } from './setup-mcp/catalog.mjs';
+import { check, reloadStep } from './setup-mcp/check.mjs';
+import { EXIT, connect } from './setup-mcp/connect.mjs';
+import { genericServers, withoutGeneric } from './setup-mcp/generic.mjs';
 import { CLIENTS } from './setup-mcp/clients/index.mjs';
 import { inspect, isEmptyConfig, isOurs } from './setup-mcp/inspect.mjs';
 import { parse, removeServers, stringify } from './setup-mcp/json.mjs';
@@ -73,10 +95,11 @@ const clientIds = list(option('clients', option('vendors', 'vscode,cursor,codex'
 const options = {
   secrets: option('secrets', 'prompt'),
   keys: list(option('keys')),
-  name: option('name'),
+  repositoryPathName: option('repository-path-name', option('name')),
   repositoryId: option('repository') === undefined ? undefined : Number(option('repository')),
 };
 const dryRun = args.includes('--dry-run');
+const connecting = args.includes('--connect');
 
 let failed = false;
 const fail = (message) => {
@@ -92,23 +115,33 @@ if (unknownKeys.length > 0) {
 const checking = args.includes('--check');
 if (options.repositoryId !== undefined && (!Number.isSafeInteger(options.repositoryId) || options.repositoryId <= 0)) {
   fail(`--repository must be a positive whole number (the LeanScope repository id)`);
-} else if (options.name !== undefined && options.repositoryId === undefined) {
-  fail('--name needs --repository <id>: the server and its token variable are named after the repository');
-} else if (options.repositoryId !== undefined && options.name === undefined && !checking) {
-  fail('--repository needs --name <repository>: the server is named leanscope-<repository>-<id>');
+} else if (options.repositoryPathName !== undefined && options.repositoryId === undefined && !connecting) {
+  fail('--repository-path-name needs --repository <id>: the server and its token variable are named after the repository');
+} else if (options.repositoryId !== undefined && options.repositoryPathName === undefined && !checking && !connecting) {
+  fail('--repository needs --repository-path-name <repositoryPathName>: the server is named leanscope-<repositoryPathName>-<id>');
 }
-if (options.name !== undefined && !REPOSITORY_NAME.test(repositorySlug(options.name, options.repositoryId))) {
-  fail(`--name must be lowercase letters, digits and single hyphens (e.g. huk-erfassung), not "${options.name}"`);
+if (options.repositoryPathName !== undefined) {
+  // Free text such as "Mindline Energy / Segmentierung" becomes its slug; a slug stays as it is.
+  options.repositoryPathName = slugify(repositoryPathNameSlug(options.repositoryPathName, options.repositoryId));
+  if (!REPOSITORY_PATH_NAME.test(options.repositoryPathName)) {
+    fail('--repository-path-name needs at least one letter or digit');
+  }
 }
-if ((options.name || options.repositoryId) && clientIds.some((id) => id === 'claude-code' || id === 'claude-plugin')) {
+if (connecting && clientIds.some((id) => id === 'claude-code' || id === 'claude-plugin')) {
   fail(
-    '--name is not available for Claude Code yet: its plugin brings one set of servers with one token. ' +
+    '--connect is not available for Claude Code yet: its plugin brings one set of servers with one token, ' +
+      'which Claude Code asks for itself. Set it up with --clients claude-code instead.',
+  );
+} else if ((options.repositoryPathName || options.repositoryId) && clientIds.some((id) => id === 'claude-code' || id === 'claude-plugin')) {
+  fail(
+    '--repository-path-name is not available for Claude Code yet: its plugin brings one set of servers with one token. ' +
       'Use it with vscode, copilot-cli, cursor or codex.',
   );
 }
 if (failed) process.exit(1);
 
 if (args.includes('--clean-root')) process.exit(cleanRoot());
+if (args.includes('--remove-generic')) process.exit(removeGeneric());
 
 if (args.includes('--check')) {
   const id = option('clients', option('vendors'));
@@ -121,6 +154,25 @@ if (args.includes('--check')) {
   const result = await check(context, CLIENTS[id], options, { probeUrl });
   console.log(result.lines.join('\n'));
   process.exit(result.ok ? 0 : 1);
+}
+
+let connected;
+if (connecting) {
+  const id = clientIds?.[0];
+  if (clientIds?.length !== 1 || !CLIENTS[id]) {
+    console.error(`✗ --connect needs exactly one --clients <id>: ${Object.keys(CLIENTS).filter((c) => !c.startsWith('claude')).join(', ')}`);
+    process.exit(EXIT.error);
+  }
+  connected = await connect(context, CLIENTS[id], { ...options, tty: args.includes('--tty'), dryRun }, {
+    // Test-only overrides: a token file instead of the window, a local stub instead of the admin
+    // channel, and a log instead of the OS's secure storage.
+    stubFile: option('token-stub-file'),
+    probeUrl: option('probe-url'),
+    store: option('store-stub') ? stubStore(option('store-stub')) : undefined,
+  });
+  console.log(connected.lines.join('\n'));
+  if (connected.code !== EXIT.ok) process.exit(connected.code);
+  Object.assign(options, connected.options);
 }
 
 const notes = [];
@@ -137,7 +189,7 @@ for (const id of clientIds) {
     write(file, client.merge(current, client.render(options), file));
     notes.push(`${client.name}: ${client.after(options)}`);
     for (const s of client.envSecrets(options)) {
-      if (s.required && !process.env[s.env]?.trim()) missing.push({ client, file, secret: s });
+      if (s.required && !connected && !process.env[s.env]?.trim()) missing.push({ client, file, secret: s });
     }
   } catch (error) {
     fail(`${id}: ${error.message}`);
@@ -155,21 +207,66 @@ for (const { client, file, secret } of missing) {
 // Read-only: report leanscope-* servers that would load twice or name a secret wrongly.
 for (const warning of inspect(context, clientIds)) console.warn(`\n! ${warning}`);
 if (notes.length > 0) console.log(`\n${notes.join('\n')}`);
-if (options.name && !failed && !dryRun) console.log(`\n${repositoryNote(options)}`);
+if (connected && !failed) {
+  const client = CLIENTS[clientIds[0]];
+  const generic = genericServers(client, context);
+  if (generic.length > 0) {
+    const shared = client.id === 'copilot-cli'
+      ? ' This file is shared by all your projects: remove them only if no other project still uses them.'
+      : '';
+    console.warn(
+      `\n! ${client.target(context)} still registers ${generic.join(', ')}: the generic setup, with one token ` +
+        `for every repository. This project's own server replaces them, and they load next to it.${shared} ` +
+        `To remove just these three: node ${join(context.kit, 'scripts', 'setup-mcp.mjs')} --remove-generic --clients ${client.id}` +
+        `${client.id === 'copilot-cli' ? '' : ` --project ${context.project}`} (add --dry-run to preview).`,
+    );
+  }
+}
+if (connected && !failed && connected.stored) {
+  console.log(`\nNext: ${reloadStep(clientIds[0])}. The server then shows up as ${repositoryServerName(options)}.`);
+}
+if (options.repositoryPathName && !failed && !dryRun) console.log(`\n${repositoryNote(options, connected?.repositoryPathName)}`);
 process.exit(failed ? 1 : 0);
 
 /** A section for the local project's AGENTS.md: identifiers and procedure, never a secret. */
-function repositoryNote(options) {
+function repositoryNote(options, repositoryPathName) {
   const { repositoryId } = options;
+  const label = repositoryPathName ? `, ${repositoryPathName}` : '';
   return [
     'Suggested section for this project\'s AGENTS.md (names only, no secret):',
     '',
     '## LeanScope',
-    `- MCP server: \`${repositoryServerName(options)}\` (repository ${repositoryId}). Use only this one in this project.`,
+    `- MCP server: \`${repositoryServerName(options)}\` (repository ${repositoryId}${label}). Use only this one in this project.`,
     `- Token variable: \`${repositoryTokenEnv(repositoryId)}\` (the name only; the value never goes here)`,
     `- Before reading or writing, call \`get_credential_permissions\` on that server. If its\n` +
       `  \`repositoryIds\` lacks ${repositoryId}, stop and report a repository/token mismatch: don't set up again.`,
   ].join('\n');
+}
+
+/** `--remove-generic`: drop the three generic servers from one client's file. */
+function removeGeneric() {
+  const id = clientIds?.[0];
+  if (clientIds?.length !== 1 || !CLIENTS[id] || id.startsWith('claude')) {
+    console.error('✗ --remove-generic needs exactly one --clients <id>: vscode, copilot-cli, cursor or codex');
+    return 1;
+  }
+  const result = withoutGeneric(CLIENTS[id], context);
+  if (result === null) {
+    console.log(`✓ ${CLIENTS[id].target(context)} has no generic leanscope servers, left as it is`);
+    return 0;
+  }
+  const removed = genericServers(CLIENTS[id], context).join(', ');
+  if (result.content === undefined) {
+    if (dryRun) console.log(`--- would delete ${result.file} (nothing else is left in it)`);
+    else {
+      rmSync(result.file);
+      console.log(`✓ deleted ${result.file} (nothing else was left in it)`);
+    }
+    return 0;
+  }
+  write(result.file, result.content);
+  if (!dryRun) console.log(`✓ removed ${removed}; everything else is kept`);
+  return 0;
 }
 
 /** `--clean-root`: drop our servers from the workspace-root .mcp.json; delete it if empty. */
@@ -203,6 +300,14 @@ function cleanRoot() {
   }
   write(file, content);
   return 0;
+}
+
+/** `--store-stub <file>`: record what would be stored (names only, never the value) instead. */
+function stubStore(file) {
+  return (repositoryId, value) => {
+    writeFileSync(file, JSON.stringify({ repositoryId, length: value.length }));
+    return { ok: true, where: `the test stub (${file})` };
+  };
 }
 
 function write(file, content) {

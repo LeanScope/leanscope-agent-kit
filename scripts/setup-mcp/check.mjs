@@ -12,6 +12,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { MARKETPLACE, MCP_HOST, MCP_HOST_ALIASES, PLUGIN, repositoryOfServer, secret, serversFor, url } from './catalog.mjs';
 import { leanscopeEntries } from './inspect.mjs';
+import { defaultProfile } from './token-store.mjs';
 
 const PROFILES = ['.zshenv', '.zshrc', '.zprofile', '.bashrc', '.bash_profile', '.profile'];
 
@@ -33,6 +34,10 @@ const RELOAD_WINDOWS = {
   cursor: 'quit Cursor completely and start it again',
 };
 
+/** What the user does so `clientId` sees a variable that was set after it started. */
+export const reloadStep = (clientId, windows = process.platform === 'win32') =>
+  (windows ? RELOAD_WINDOWS : RELOAD)[clientId] ?? (windows ? 'restart the client' : 'restart the client from a new terminal');
+
 /**
  * The PowerShell line that stores `name` as a Windows *user* variable from a masked prompt: the
  * value never appears on a command line or in the history (unlike `setx`).
@@ -49,8 +54,7 @@ export async function check(context, client, options, deps = {}) {
   const doFetch = deps.fetch ?? globalThis.fetch;
   const windows = (deps.platform ?? process.platform) === 'win32';
   const userEnv = deps.userEnv ?? windowsUserValue;
-  const reload = (id) =>
-    (windows ? RELOAD_WINDOWS : RELOAD)[id] ?? (windows ? 'restart the client' : 'restart the client from a new terminal');
+  const reload = (id) => reloadStep(id, windows);
   const lines = [];
   const next = [];
   let ok = true;
@@ -61,13 +65,15 @@ export async function check(context, client, options, deps = {}) {
   const file = client.target(context);
   const text = existsSync(file) ? readFileSync(file, 'utf8') : undefined;
 
-  // `--repository` without `--name`: that repository's server as the file names it (e.g. copied
+  // `--repository` without `--repository-path-name`: that repository's server as the file names it (e.g. copied
   // from LeanScope classic), else a placeholder, so the steps below still name its token.
-  if (options.repositoryId !== undefined && !options.name) {
+  if (options.repositoryId !== undefined && !options.repositoryPathName) {
     const found = registeredServers(client.id, text, []).find((n) => repositoryOfServer(n) === options.repositoryId);
-    options = { ...options, name: found ?? '<repository>' };
+    options = { ...options, repositoryPathName: found ?? '<repository-path-name>' };
   }
-  const project = options.name ? ` --name ${options.name} --repository ${options.repositoryId}` : '';
+  const project = options.repositoryPathName
+    ? ` --repository-path-name ${options.repositoryPathName} --repository ${options.repositoryId}`
+    : '';
 
   const TOKEN = secret('token', options);
   const servers = serversFor(options);
@@ -101,7 +107,7 @@ export async function check(context, client, options, deps = {}) {
     next.push(`run the setup: node ${setup} --clients ${client.id}${project}`);
   }
   // The repository a repository server is bound to.
-  const bound = options.name ? options.repositoryId : undefined;
+  const bound = options.repositoryPathName ? options.repositoryId : undefined;
 
   // 2. The secrets. Only clients that read the environment depend on them. Where they are kept:
   //    on Windows the user environment, elsewhere an `export` line in a shell profile.
@@ -286,10 +292,6 @@ function windowsUserValue(name) {
   }
 }
 
-/** The profile a new terminal reads, by login shell. */
-function defaultProfile(home, env) {
-  return join(home, (env.SHELL ?? '').endsWith('bash') ? '.bashrc' : '.zshrc');
-}
 
 /**
  * Ask the server which repositories the token reaches: MCP `initialize`, then `tools/call`
@@ -334,9 +336,14 @@ export async function probe(endpoint, token, doFetch = globalThis.fetch, serverN
       }
       return { ok: false, text: `the server couldn't check it: ${errorText.slice(0, 200)}` };
     }
-    const ids = r?.structuredContent?.repositoryIds ?? safeJson(errorText)?.repositoryIds;
+    const answer = r?.structuredContent ?? safeJson(errorText) ?? {};
+    const ids = answer.repositoryIds;
     if (Array.isArray(ids)) {
-      return { ok: true, ids, text: `ok, the token reaches repository ${ids.join(', ') || '(none)'}.` };
+      // `repositoryPathName` (group plus name) comes for an access token only, from servers ≥ 0.16.4.
+      const repositoryPathName = typeof answer.repositoryPathName === 'string' && answer.repositoryPathName.trim()
+        ? answer.repositoryPathName.trim()
+        : undefined;
+      return { ok: true, ids, kind: answer.kind, repositoryPathName, text: `ok, the token reaches repository ${ids.join(', ') || '(none)'}.` };
     }
     return { ok: false, text: `unexpected answer from ${serverName}.` };
   } catch (error) {

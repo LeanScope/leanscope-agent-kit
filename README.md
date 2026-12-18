@@ -33,7 +33,9 @@ At least one completion-model key is needed to run a choreo. Never paste any of 
 store, or encrypted by VS Code). Nothing to set up beforehand.
 
 **Copilot CLI, VS Code *Copilot* sessions, Codex and Cursor read them from environment
-variables**, with exactly these names; they can't ask. Add them to your shell
+variables**, with exactly these names; they can't ask. The LeanScope token is the exception: the
+default setup (`--connect`, below) asks for it in a masked window and stores it for you. For the
+LLM keys, and for the fallback setup, add them to your shell
 profile (`~/.zshrc` or `~/.bashrc`; `.env.example` lists the names), then restart the client from a
 new terminal. Edit the profile outside VS Code (for example `open -e ~/.zshrc` on macOS): a file
 open in VS Code is attached to the chat, token included. A project `.env` doesn't work: no MCP client reads it.
@@ -48,10 +50,26 @@ export LEANSCOPE_OPENAI_API_KEY=…
 ## 2. Install
 
 **The short way:** install the plugin for your client (below), then ask your agent *"Set up
-LeanScope in this project."* It connects the MCP servers for you.
+LeanScope in this project."* It connects the MCP servers for you: a small window asks for your
+LeanScope token, and the project gets its own server, bound to the token's repository.
 
-To connect the MCP servers by hand, run the setup script in your project; it needs Node.js, no
-clone:
+To do the same by hand, run the setup script in your project; it needs Node.js, no clone:
+
+```sh
+npx -y github:leanscope/leanscope-agent-kit --connect --clients <client>
+```
+
+It opens the masked window, asks LeanScope which repository the token opens, stores the token as
+`LEANSCOPE_MCP_TOKEN_<id>` (macOS Keychain, Windows user environment, Linux keyring) and writes one
+server, `leanscope-<repositoryPathName>-<id>`: the repository's path name (group plus name, as
+LeanScope gives it) and its id. Not for Claude Code yet (see
+[One server per repository](#one-server-per-repository)).
+
+If your client's file still has the generic servers from an earlier setup, `--connect` says so;
+`--remove-generic --clients <client>` takes out just those three (`--dry-run` previews it).
+
+The fallback, one set of servers for all repositories with one token
+(`LEANSCOPE_PERSONAL_TEAM_REPOS_ACCESS_TOKEN`), and the only setup for Claude Code:
 
 ```sh
 npx -y github:leanscope/leanscope-agent-kit --clients <client>
@@ -158,8 +176,8 @@ or 0.3.1 with its root `mcp.json`): update it.
 Ask your agent: *"Set up LeanScope in this project."* Once the servers work, just ask for what you
 want: the agent goes straight to work, without setup questions. Otherwise it first asks which
 client you use (VS Code Local or Copilot session, Claude Code, Copilot CLI, Codex, Cursor), checks
-each server, connects the missing ones and tells you what it changed. It finds your repository from
-the token; it never asks for its id.
+each server, and sets up the project's own server: you only paste your token into the window it
+opens. It finds your repository from the token; it never asks for its id.
 
 Something not working? This diagnoses it without changing anything and without printing a secret.
 It shows whether the token is set and exported in your shell profile, what LeanScope says to it, and
@@ -169,21 +187,22 @@ what to do next:
 npx -y github:leanscope/leanscope-agent-kit --check --clients <client>
 ```
 
-### Several LeanScope repositories
+### One server per repository
 
-Working with several LeanScope repositories, each with its own token? Give each repository its own
-server, with the repository's name and id:
+`--connect` gives each project the server of its repository, so several LeanScope repositories,
+each with its own token, stay apart. When you know the repository's path name and id, you can also
+write that server without the window, and store its token yourself:
 
 ```sh
-npx -y github:leanscope/leanscope-agent-kit --clients <client> --name huk-erfassung --repository 2514
+npx -y github:leanscope/leanscope-agent-kit --clients <client> --repository-path-name huk-erfassung --repository 2514
 ```
 
 This writes one server, `leanscope-huk-erfassung-2514`, bound to repository 2514, with the admin,
 graphql and agents tools together. Its token goes into `LEANSCOPE_MCP_TOKEN_2514` (on Windows a user
-environment variable; VS Code *Local* sessions ask for it in a masked dialog instead). These are the
-names LeanScope classic's MCP installation instructions use: server `leanscope-<repository>-<id>`, at
-most 64 characters, token `LEANSCOPE_MCP_TOKEN_<id>`. An entry copied from there is the same server.
-The setup replaces it, and the server name copied from there works as `--name` too. Each repository
+environment variable; VS Code *Local* sessions ask for it in a masked dialog instead). The names:
+server `leanscope-<repositoryPathName>-<id>`, at most 64 characters, token
+`LEANSCOPE_MCP_TOKEN_<id>`, as LeanScope classic's MCP installation instructions use them. An entry copied from there is the same server.
+The setup replaces it, and the server name copied from there works as `--repository-path-name` too (`--name` is its old name and still works). Each repository
 gets its own server next to the others. The setup prints a short `## LeanScope` section for the
 project's `AGENTS.md`: the server and repository to use, the variable name, and the rule to stop on
 a token for another repository. `--check --clients <client> --repository <id>` tests it, also an
