@@ -12,7 +12,8 @@ and then the choreo continues. The session shows the worker's progress while it 
 ## Before you start
 
 - **Connected?** Use the project's LeanScope server: the one its `AGENTS.md` names under
-  `## LeanScope`, otherwise the `leanscope-*` servers. Call `get_credential_permissions` once.
+  `## LeanScope`, otherwise the kit's `leanscope-*` servers. LeanScope connectors from the user's
+  account (`mcp__claude_ai_…`) don't count unless that note names one or the user picks it. Call `get_credential_permissions` once.
   When it returns `repositoryIds`, go on. When the tools are missing or the token is rejected,
   follow `leanscope-quickstart`. A repository other than the one the project expects is a
   repository/token mismatch: report it and stop.

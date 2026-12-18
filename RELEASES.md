@@ -1,5 +1,19 @@
 # Release notes
 
+## 0.9.1 — 2026-12-18
+
+- **One sentence starts the kit:** *"I want to use the LeanScope agent kit"*. The README now opens
+  with it, and the quickstart answers to it.
+- **LeanScope connectors from your claude.ai account no longer count as the project's connection.**
+  Claude Code loads them in every project, so the quickstart could report an empty project as
+  connected, to a repository that had nothing to do with it. Now your agent names the connectors it
+  sees and offers to set up the kit's own connection. The other skills don't use them
+  either, unless you pick one or the project's `## LeanScope` note names it.
+- **The setup script has `--help`, and stops at anything it doesn't know.** Before, `--help`, a typo
+  or `--clients=cursor` was ignored and the default setup ran. Now it names the problem and changes
+  nothing. Write options with a space: `--clients cursor`.
+- What you have to do: update the plugin, then start a new chat.
+
 ## 0.9.0 — 2026-12-18
 
 - **Setup gives the project its own server, without any flag.** *"Set up LeanScope in this

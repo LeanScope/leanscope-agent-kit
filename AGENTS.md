@@ -5,7 +5,8 @@ personas and a human — for the user, in their own LeanScope repository, on the
 
 Skills live in `skills/` (one `SKILL.md` each). When the LeanScope tools work, work on the user's
 request directly with the matching skill. Use **`leanscope-quickstart`** only to set up or repair:
-when the user asks to set up or connect LeanScope, or when a LeanScope tool is missing or fails.
+when the user says they want to use this kit, asks to set up or connect LeanScope, or when a
+LeanScope tool is missing or fails.
 
 | Skill | When |
 | --- | --- |
@@ -34,6 +35,11 @@ Rules that always apply:
   *Local* and *Copilot* sessions read different files) and set up only that one, with the setup
   script. Never add a workspace-root `.mcp.json` for the `leanscope-*` servers, and never leave an
   empty one behind (`--clean-root` tidies it).
+- Account connectors are not the project's connection. LeanScope servers the client loads from the
+  user's account in every project (claude.ai connectors, tools starting with `mcp__claude_ai_`) have
+  the same tools but may open another customer's repository. They don't count as "already work";
+  never read or write through one unless the project's `## LeanScope` note names it or the user
+  explicitly picks it.
 - The setup default is `scripts/setup-mcp.mjs --connect --clients <id>`: one server for the
   project's repository. The user enters their token only in the masked window it opens; the script
   finds the repository and stores the token. The plain `--clients <id>` setup is the fallback (on

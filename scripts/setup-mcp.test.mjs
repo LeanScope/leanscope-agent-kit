@@ -5,7 +5,7 @@
 
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -604,6 +604,51 @@ test('the quickstart asks for the client first, never for the repository id, and
   assert.match(skill, /--check --clients <id>/);
   assert.match(skill, /--clean-root/);
   assert.match(skill, /never leave an empty config file behind/);
+});
+
+test('account connectors never count as the project\'s connection, in any skill', () => {
+  const skill = read(kit, 'skills', 'leanscope-quickstart', 'SKILL.md');
+  const rule = skill.indexOf("### Account connectors are not this project's connection");
+  assert.ok(rule > skill.indexOf('## Already connected? Skip the setup') && rule < skill.indexOf('## 0. Which client'));
+  for (const file of ['AGENTS.md', ...['leanscope-quickstart', 'model-a-choreo', 'run-a-choreo', 'write-a-worker'].map((s) => join('skills', s, 'SKILL.md'))]) {
+    assert.match(read(kit, file), /mcp__claude_ai_/, file);
+  }
+});
+
+test('the README\'s first prompt is one the quickstart\'s description answers to', () => {
+  const prompt = 'I want to use the LeanScope agent kit';
+  const description = read(kit, 'skills', 'leanscope-quickstart', 'SKILL.md').match(/^description: (.*)$/m)[1];
+  assert.ok(description.includes(prompt));
+  assert.ok(description.length <= 1024, `description has ${description.length} characters, the limit is 1024`);
+  const readme = read(kit, 'README.md');
+  assert.ok(readme.indexOf(prompt) > 0 && readme.indexOf(prompt) < readme.indexOf('## 1. The batteries'));
+});
+
+test('--help prints the usage and writes nothing', () => {
+  for (const flag of ['--help', '-h']) {
+    const { dir, home, out, status } = runAll([flag, '--clients', 'cursor']);
+    assert.equal(status, 0);
+    for (const option of ['--connect', '--check', '--clients', '--remove-repository', '--remove-generic', '--clean-root', '--project',
+      '--dry-run', '--repository-path-name', '--keys', '--secrets', '--tty', '--keep-token']) assert.ok(out.includes(option), option);
+    assert.deepEqual([...readdirSync(dir), ...readdirSync(home)], []);
+  }
+});
+
+test('an unknown option, a missing value or a stray argument stops the setup before it writes', () => {
+  for (const [args, message] of [
+    [['--clents', 'cursor'], /unknown option --clents/],
+    [['--clients=cursor'], /write "--clients <value>"/],
+    [['--clients'], /--clients needs a value/],
+    [['--clients', '--dry-run'], /--clients needs a value/],
+    [['cursor'], /unexpected argument/],
+  ]) {
+    const { dir, home, stderr, status } = runAll(args);
+    assert.equal(status, 1, args.join(' '));
+    assert.match(stderr, message);
+    assert.deepEqual([...readdirSync(dir), ...readdirSync(home)], []);
+  }
+  // What was typed is not repeated: it could be a pasted token.
+  assert.doesNotMatch(runAll(['--token=abc123']).stderr + runAll(['abc123']).stderr, /abc123/);
 });
 
 // --- the kit's own plugin manifests -------------------------------------------------------------

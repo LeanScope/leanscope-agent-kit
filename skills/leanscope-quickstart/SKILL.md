@@ -1,6 +1,6 @@
 ---
 name: leanscope-quickstart
-description: Use to set up or repair the LeanScope connection — when the user asks to set up, connect or install LeanScope or this agent kit (it gives the project its own server, bound to its repository; the user only enters their token, in a masked window), wants separate LeanScope servers for several repositories, or when a LeanScope MCP tool is missing or a call fails with a rejected token, a wrong repository or a connection error. Not for ordinary LeanScope tasks (choreos, personas, scenarios) while the LeanScope tools work — use model-a-choreo, run-a-choreo or write-a-worker directly then. Asks which client the kit is for, checks the connection, and fixes it.
+description: Use to set up or repair the LeanScope connection — when the user wants to start with this agent kit ("I want to use the LeanScope agent kit"), asks to set up, connect or install LeanScope or the kit (it gives the project its own server, bound to its repository; the user only enters their token, in a masked window), wants separate LeanScope servers for several repositories, or when a LeanScope MCP tool is missing or a call fails with a rejected token, a wrong repository or a connection error. Not for ordinary LeanScope tasks (choreos, personas, scenarios) while the LeanScope tools work — use model-a-choreo, run-a-choreo or write-a-worker directly then. Asks which client the kit is for, checks the connection, and fixes it.
 ---
 
 # LeanScope quickstart
@@ -37,15 +37,37 @@ Three rules for the whole skill:
 
 Most sessions start with the kit already set up. **Check that first, before step 0.** Which
 server: the one the project's `AGENTS.md` names under `## LeanScope` (`leanscope-<repositoryPathName>-<id>`,
-see *One server per repository*), otherwise `leanscope-admin`. If its tools are in your tool list,
+see *One server per repository*), otherwise the kit's own `leanscope-admin`. **No other server
+counts**, see *Account connectors* below. If its tools are in your tool list,
 call `get_credential_permissions` there. If it returns `repositoryIds`, the kit works: say so in
-one line ("LeanScope is connected, repository …") and go straight to step 3 and step 4. Don't ask
+one line ("LeanScope is connected, repository …", with its path name when you got one; without a
+project note, add that the connection comes from the user's own kit setup, not from this project)
+and go straight to step 3 and step 4. Don't ask
 the client question, don't run `--check` or the setup, and don't touch any config file.
 An existing, working configuration is never a reason to set up again.
 
 If it returns a repository other than the one the project's note expects, that is a **wrong
 repository** (step 1), not a missing setup. Only when the tools are missing, or that call fails,
 continue with step 0.
+
+### Account connectors are not this project's connection
+
+Some clients also load servers from the user's **account**, in every project, even an empty one.
+In Claude Code these are the claude.ai connectors: their tools start with `mcp__claude_ai_`. A
+LeanScope connector there has the same tools as the kit, `get_credential_permissions` included, and
+answers with a repository that may have nothing to do with this project, such as another
+customer's. So the server decides, not the tool's name:
+
+- **Never count one as "connected"**, and never read or write through one, unless the project's
+  `## LeanScope` note names it or the user explicitly picks it for this project.
+- **Only account connectors there, no kit server:** this project is not connected. Say so in
+  plain words and list the connectors by name: "This project has no LeanScope connection yet. I can
+  see LeanScope connectors from your claude.ai account (…), but they belong to your account, not to
+  this project." Offer to set up the kit's own connection, and continue with step 0. Don't call
+  each connector to find out its repository.
+- **The user picks a connector:** call `get_credential_permissions` on it, name the repository, and
+  have them confirm it before anything else. Offer a `## LeanScope` note for the project's
+  `AGENTS.md` with that server and repository, so the next session knows.
 
 ## 0. Which client and session are you in?
 
@@ -96,7 +118,8 @@ repository id, because a repository needs a token graphql accepts.
 Each server is in one of three states. Tell the user which one, because the fixes differ:
 
 - **connected**: as in the table.
-- **not configured in this client**: its tools aren't there at all. This is missing
+- **not configured in this client**: its tools aren't there at all (an account connector's tools
+  don't count). This is missing
   configuration *for the session you are in*, even if a file elsewhere lists the server (a VS Code
   Copilot session skips `.vscode/mcp.json` servers that need an input). Go to step 2, *Run the
   setup*.

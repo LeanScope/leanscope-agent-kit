@@ -24,7 +24,9 @@ Read these before writing anything — they are short and they are the contract:
 ## Process
 
 0. **Connected first.** Use the project's LeanScope server: the one its `AGENTS.md` names under
-   `## LeanScope` (`leanscope-<repositoryPathName>-<repositoryId>`), otherwise the `leanscope-*` servers. Call
+   `## LeanScope` (`leanscope-<repositoryPathName>-<repositoryId>`), otherwise the kit's `leanscope-*` servers. LeanScope
+   connectors from the user's account (`mcp__claude_ai_…`) don't count unless that note names one or
+   the user picks it: they may open another repository. Call
    `get_credential_permissions` once. It returns `repositoryIds` → go on with the task, no setup
    talk. Tools missing, or the token rejected → stop, don't ask about the goal yet, and follow
    `leanscope-quickstart` to get connected. A repository other than the project's note expects →

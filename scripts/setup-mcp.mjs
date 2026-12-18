@@ -14,6 +14,8 @@
 //   node scripts/setup-mcp.mjs --remove-generic --clients <id> [--dry-run]
 //                              (drop the generic three servers once a repository server replaces them)
 //
+//   node scripts/setup-mcp.mjs --help      (print the usage, write nothing)
+//
 //   --project  the user's project. Default: the current directory.
 //   --clients  vscode (VS Code *Local* sessions, .vscode/mcp.json), copilot-cli (Copilot CLI and
 //              VS Code *Copilot* sessions, ~/.copilot/mcp-config.json), cursor, codex,
@@ -90,6 +92,24 @@ import { inspect, isEmptyConfig, isOurs } from './setup-mcp/inspect.mjs';
 import { parse, removeServers, stringify } from './setup-mcp/json.mjs';
 
 const args = process.argv.slice(2);
+
+// Read the flags before anything else: this script writes files, so a flag it doesn't know (a typo,
+// `--clients=cursor`) must stop it instead of running the default setup.
+const VALUE_FLAGS = [
+  'project', 'clients', 'vendors', 'secrets', 'keys', 'repository-path-name', 'name', 'repository', 'remove-repository',
+  'probe-url', 'token-stub-file', 'store-stub', // test-only, not in --help
+];
+const SWITCHES = ['connect', 'check', 'clean-root', 'remove-generic', 'keep-token', 'tty', 'dry-run', 'help'];
+if (args.includes('--help') || args.includes('-h')) {
+  console.log(usage());
+  process.exit(0);
+}
+const badArgument = findBadArgument();
+if (badArgument) {
+  console.error(`✗ ${badArgument}. Nothing was changed. --help lists the options.`);
+  process.exit(1);
+}
+
 const option = (name, fallback) => {
   const i = args.indexOf(`--${name}`);
   return i >= 0 && args[i + 1] ? args[i + 1] : fallback;
@@ -238,6 +258,54 @@ if (connected && !failed && connected.stored) {
 }
 if (options.repositoryPathName && !failed && !dryRun) console.log(`\n${repositoryNote(options, connected?.repositoryPathName)}`);
 process.exit(failed ? 1 : 0);
+
+/** What is wrong with the command line, or undefined. */
+function findBadArgument() {
+  for (let i = 0; i < args.length; i++) {
+    const name = args[i].startsWith('--') ? args[i].slice(2) : undefined;
+    if (SWITCHES.includes(name)) continue;
+    if (!VALUE_FLAGS.includes(name)) {
+      const [flag] = args[i].split('=');
+      // Only the flag's name: what follows "=" could be a pasted secret.
+      if (VALUE_FLAGS.includes(flag.slice(2))) return `write "${flag} <value>", with a space instead of "="`;
+      return name === undefined ? `unexpected argument number ${i + 1}: every option starts with --` : `unknown option ${flag}`;
+    }
+    const value = args[++i];
+    if (value === undefined || value.startsWith('--')) return `--${name} needs a value`;
+  }
+  return undefined;
+}
+
+function usage() {
+  return `Connect your coding agent to LeanScope: writes its MCP configuration, never a secret.
+
+Usage: npx -y github:leanscope/leanscope-agent-kit <what to do> --clients <client> [options]
+
+Clients: vscode (Local sessions), copilot-cli (also VS Code Copilot sessions), cursor, codex, claude-code
+
+What to do:
+  --connect                 the default setup: asks for your LeanScope token in a masked window and
+                            gives this project its repository's own server (not for claude-code)
+  (none of these)           the fallback: one set of servers with one token for all repositories
+  --check                   diagnose the connection; changes nothing
+  --remove-repository <id>  remove a repository's server and its stored token
+  --remove-generic          remove the fallback setup's three servers
+  --clean-root              remove leanscope-* servers from a workspace-root .mcp.json
+  --help, -h                show this text; changes nothing
+
+Options:
+  --project <dir>           your project (default: the current folder)
+  --dry-run                 show what would change; change nothing
+  --repository <id>         the LeanScope repository
+  --repository-path-name <name>  its path name, for a server written without the window
+                            (--name is the old spelling)
+  --keys <list>             LLM keys to wire up: openai,anthropic,mistral,google,elevenlabs,typesafe
+  --secrets prompt|env      let VS Code ask for secrets (default), or use environment variables
+  --tty                     with --connect: ask in this terminal instead of a window
+  --keep-token              with --remove-repository: keep the stored token
+
+Without --clients, the fallback setup writes vscode, cursor and codex (--vendors is the old spelling).`;
+}
 
 /** A section for the local project's AGENTS.md: identifiers and procedure, never a secret. */
 function repositoryNote(options, repositoryPathName) {

@@ -10,11 +10,25 @@ Out of the box, batteries not included: everything runs in **your** LeanScope re
 **your** personal team-repos access token and **your own LLM keys**. The hosted agent server holds
 your keys in memory for a session and never stores them.
 
+## Start here
+
+1. Install the plugin for your client: [Claude Code](#claude-code),
+   [VS Code](#github-copilot-in-vs-code), [Copilot CLI](#github-copilot-cli),
+   [Codex](#openai-codex) or [Cursor](#cursor).
+2. Open your project (an empty folder is fine), start a **new** chat with your agent and type:
+
+   > I want to use the LeanScope agent kit
+
+That starts the quickstart: your agent checks the connection, helps you set it up if needed, and
+then asks what you want to build. If nothing LeanScope-specific happens, the plugin isn't loaded in
+this chat: check step 1. In Claude Code you can also start it directly with
+`/leanscope-agent-kit:leanscope-quickstart`.
+
 ## What your agent can do with it
 
 | Skill | Your agent… |
 | --- | --- |
-| `leanscope-quickstart` | sets up or repairs the connection, also for several repositories; not needed while the tools work |
+| `leanscope-quickstart` | gets you started: sets up or repairs the connection, also for several repositories |
 | `model-a-choreo` | creates or changes a choreo: steps, personas, questions, branches, remembered answers |
 | `run-a-choreo` | starts a session, lets you answer it turn by turn, reads the transcript and the log |
 | `write-a-worker` | scaffolds an endpoint in your project that a step calls while the session runs |
@@ -175,11 +189,15 @@ or 0.3.1 with its root `mcp.json`): update it.
 
 ## 3. First steps
 
-Ask your agent: *"Set up LeanScope in this project."* Once the servers work, just ask for what you
+Tell your agent: *"I want to use the LeanScope agent kit."* Once the servers work, just ask for what you
 want: the agent goes straight to work, without setup questions. Otherwise it first asks which
 client you use (VS Code Local or Copilot session, Claude Code, Copilot CLI, Codex, Cursor), checks
 each server, and sets up the project's own server: you only paste your token into the window it
 opens. It finds your repository from the token; it never asks for its id.
+
+LeanScope connectors in your claude.ai account show up in Claude Code in every project, even an
+empty one. The kit doesn't treat them as this project's connection, because they may open another
+repository. To use one anyway, tell your agent which.
 
 Something not working? This diagnoses it without changing anything and without printing a secret.
 It shows whether the token is set and exported in your shell profile, what LeanScope says to it, and
