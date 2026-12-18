@@ -1,18 +1,56 @@
 # Release notes
 
+## 0.9.0 — 2026-12-17
+
+- **Setup gives the project its own server, without any flag.** *"Set up LeanScope in this
+  project"* now ends with one server bound to the project's repository,
+  `leanscope-<repositoryPathName>-<id>`, for Copilot CLI, VS Code (Local and Copilot sessions), Cursor and
+  Codex (issue #3). You only enter your LeanScope token (usually a personal teamrepos access token), in a small masked window of your OS; the
+  agent never sees it. The kit asks LeanScope which repository the token opens and its path name
+  (`repositoryPathName`: group plus name), and stores the token as `LEANSCOPE_MCP_TOKEN_<id>`: in the macOS Keychain (with a line in
+  your shell profile that reads it from there), as a Windows user environment variable, or in the
+  Linux keyring. VS Code Local sessions keep asking in their own dialog. By hand:
+  `npx -y github:leanscope/leanscope-agent-kit --connect --clients <client>`.
+- **`--remove-repository <repositoryId> --clients <client>` takes a repository's server away
+  again**: every entry bound to that repository in the client's file (also one copied from
+  LeanScope classic), its VS Code token input, and the token the kit stored for it (Keychain or
+  keyring item and profile line, or the Windows user variable). Everything else stays.
+  `--keep-token` keeps the token, `--dry-run` previews it.
+- **The Keychain item is named like the variable**, `LEANSCOPE_MCP_TOKEN_<id>` (the manual
+  instructions used to say `leanscope-token-<id>`). `--connect` deletes an old `leanscope-token-<id>`
+  item and rewrites the profile line to read the new one.
+- **The generic setup is the fallback.** One set of servers with one token (`--clients <client>`
+  alone) is still there when you ask for it, and it is what Claude Code gets: its plugin carries
+  one token, so it has no per-repository servers yet. The quickstart says so.
+- **`--name` is now `--repository-path-name`**, to tell the repository's path name apart from other
+  names. `--name` still works for this release. Free text such as `"Mindline Energy / Segmentierung"`
+  is turned into its slug.
+- **The `## LeanScope` note names the repository's path name**, next to its id.
+- **A long path name is cut at a hyphen**, never in the middle of a word, to stay within 64
+  characters; the id is never cut.
+- **Leftover generic servers.** When the client's file still registers `leanscope-admin`,
+  `leanscope-graphql` and `leanscope-agents` from an earlier setup, `--connect` warns: they load next
+  to the project's own server. `--remove-generic --clients <client>` removes exactly those three
+  (and VS Code inputs nothing else uses), keeps everything else, and honors `--dry-run`. In the
+  Copilot user config, which every project shares, remove them only when no other project uses them.
+- Needs LeanScope MCP server 0.16.4 or later, which returns `repositoryPathName`. A personal service
+  token gets no path name; then the server is named after your project folder.
+
 ## 0.8.0 — 2026-12-16
 
 - **The quickstart no longer interrupts ordinary tasks.** It is for setting up and repairing the
   connection only. When the LeanScope tools work, "summarize the personas" goes straight to work,
   without the client question (issue #1).
-- **Several LeanScope projects side by side.** `--name <project> [--repository <id>]` sets up one
-  server per project, `leanscope-mcp-<project>`: the admin, graphql and agents tools in one,
-  bound to its repository. Its token is in a variable with the same name in capitals
-  (`LEANSCOPE_MCP_<PROJECT>`). Projects don't overwrite each other, also not in the user-level
-  Copilot config. The setup prints a `## LeanScope` section for the project's `AGENTS.md`.
-  Not yet for Claude Code.
+- **Several LeanScope repositories side by side.** `--name <repository> --repository <id>` sets up one
+  server per repository: the admin, graphql and agents tools in one, bound to that repository. It
+  is named as in LeanScope classic's MCP installation instructions: `leanscope-<repository>-<id>`
+  (the repository's name; at most 64 characters, the name part is cut), token in `LEANSCOPE_MCP_TOKEN_<id>`. An entry
+  copied from LeanScope classic is the same server: the setup replaces it instead of adding a
+  second one, `--check --repository <id>` finds it, and its host `api.leanscope.ai` counts as
+  current. Repositories don't overwrite each other, also not in the user-level Copilot config. The
+  setup prints a `## LeanScope` section for the project's `AGENTS.md`. Not yet for Claude Code.
 - **A token for the wrong repository is named as such.** `--check` and the skills report a
-  project/token mismatch instead of sending you through the setup again.
+  repository/token mismatch instead of sending you through the setup again.
 - **Windows.** `--check` reads the Windows user environment instead of shell profiles. It gives a
   PowerShell command that stores a token from a masked prompt, never on the command line, and the
   Windows way to restart the client.

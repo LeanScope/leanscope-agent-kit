@@ -4,13 +4,13 @@
 
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { PROJECT_PREFIX, SECRETS, SERVERS, projectTokenEnv } from './catalog.mjs';
+import { SECRETS, SERVERS, repositoryOfServer, repositoryTokenEnv, repositoryTokenInput } from './catalog.mjs';
 import copilotCli from './clients/copilot-cli.mjs';
 
 const OURS = new Set(SERVERS.map((s) => s.name));
 
-/** One of the kit's servers: the default three, or a project server `leanscope-mcp-<name>`. */
-export const isOurs = (name) => OURS.has(name) || name.startsWith(PROJECT_PREFIX);
+/** One of the kit's servers: the default three, or a repository server `leanscope-<repositoryPathName>-<id>`. */
+export const isOurs = (name) => OURS.has(name) || repositoryOfServer(name) !== undefined;
 
 /** What a `${…}` in one of our headers may name: a catalog variable, a kit input, a plugin option. */
 const ALLOWED = SECRETS.flatMap((s) => [
@@ -21,11 +21,12 @@ const ALLOWED = SECRETS.flatMap((s) => [
   `user_config.${s.id}`,
 ]);
 
-/** What a project server may name besides: its own token variable and its own input. */
+/** What a repository server may name besides: its repository's token variable and input. */
 const allowedFor = (serverName) => {
-  if (!serverName.startsWith(PROJECT_PREFIX)) return ALLOWED;
-  const env = projectTokenEnv(serverName.slice(PROJECT_PREFIX.length));
-  return [...ALLOWED, env, `${env}:-`, `env:${env}`, `input:${serverName}-token`];
+  const id = repositoryOfServer(serverName);
+  if (id === undefined) return ALLOWED;
+  const env = repositoryTokenEnv(id);
+  return [...ALLOWED, env, `${env}:-`, `env:${env}`, `input:${repositoryTokenInput(id)}`];
 };
 
 /** The files that VS Code (either harness) and Copilot CLI may load together. */

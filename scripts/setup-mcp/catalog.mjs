@@ -12,6 +12,9 @@ export const STAGE = '';
 /** The MCP host. */
 export const MCP_HOST = `https://${STAGE}mcp.leanscope.ai`;
 
+/** Hosts that serve the same MCP endpoints: LeanScope classic's installation instructions use this one. */
+export const MCP_HOST_ALIASES = [`https://${STAGE}api.leanscope.ai`];
+
 /** The agent server's REST API docs (linked from the README). */
 export const AGENT_API_DOCS = `https://${STAGE}api.agents.leanscope.ai/api/v1/docs`;
 
@@ -67,46 +70,106 @@ export const SERVERS = [
 ];
 
 /**
- * A project's own server (`--name`): ONE server, the MCP root channel, which serves admin,
- * graphql-v2 and agents together. Bound to `repositoryId` when one is given (`/mcp/<id>`: no tool
- * then takes a repositoryId, and a token for another repository is refused), else unbound (`/mcp`).
- * Its token has its own variable, named after the server, so the user remembers one string:
- * `leanscope-mcp-huk-erfassung` → `LEANSCOPE_MCP_HUK_ERFASSUNG`. The LLM keys stay shared.
+ * A repository's own server (`--repository-path-name <repositoryPathName> --repository <id>`): ONE server, the MCP root channel
+ * bound to that repository (`/mcp/<id>`), which serves admin, graphql-v2 and agents together. No
+ * tool then takes a repositoryId, and a token for another repository is refused.
+ *
+ * It follows the convention of the MCP installation instructions in LeanScope classic, so an entry
+ * copied from there and one the kit writes are the same server:
+ *   server name    `leanscope-<repositoryPathName>-<id>`, `<repositoryPathName>` being the slug of the
+ *                  repository's path name (group plus repository name, as the admin channel's
+ *                  `repositoryPathName` says it); at most 64 characters (the path name part is cut, never
+ *                  the id), e.g. `leanscope-mindline-energy-segmentierung-energiekunden-2449`;
+ *   token variable `LEANSCOPE_MCP_TOKEN_<id>`, e.g. `LEANSCOPE_MCP_TOKEN_2449`.
+ * The repository id identifies the server: one server per repository. The LLM keys stay shared.
  */
-export const PROJECT_PREFIX = 'leanscope-mcp-';
-export const PROJECT_NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+export const REPOSITORY_PATH_NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+export const MAX_SERVER_NAME = 64;
+const REPOSITORY_SERVER = /^leanscope-[a-z0-9]+(?:-[a-z0-9]+)*-(\d+)$/;
 
-export const projectServerName = (name) => `${PROJECT_PREFIX}${name}`;
+/** The repository id in a repository server's name (`leanscope-<repositoryPathName>-<id>`), or undefined. */
+export function repositoryOfServer(serverName) {
+  if (SERVERS.some((s) => s.name === serverName)) return undefined;
+  const match = REPOSITORY_SERVER.exec(serverName);
+  return match ? Number(match[1]) : undefined;
+}
 
-/** The variable a project server's token lives in: the server name, uppercased, `-` → `_`. */
-export const projectTokenEnv = (name) => projectServerName(name).toUpperCase().replaceAll('-', '_');
+/**
+ * The path name part of `--repository-path-name`: lowercased, and a full server name copied from
+ * LeanScope classic (`leanscope-<repositoryPathName>-<id>`) works too.
+ */
+export function repositoryPathNameSlug(repositoryPathName, repositoryId) {
+  let slug = String(repositoryPathName).trim().toLowerCase();
+  if (slug.startsWith('leanscope-')) slug = slug.slice('leanscope-'.length);
+  if (repositoryId !== undefined && slug.endsWith(`-${repositoryId}`)) slug = slug.slice(0, -`-${repositoryId}`.length);
+  return slug;
+}
 
-export function projectServer({ name, repositoryId }) {
+/**
+ * A `--repository-path-name` from free text, such as the admin channel's `repositoryPathName`
+ * ("Mindline Energy / Segmentierung Energiekunden") or a project folder: German umlauts and ß spelled out, other
+ * accents dropped, lowercase, anything else a single hyphen. '' when nothing is left.
+ */
+export function slugify(...parts) {
+  return parts
+    .filter((p) => typeof p === 'string' && p.trim())
+    .join('-')
+    .replace(/[äÄ]/g, 'ae')
+    .replace(/[öÖ]/g, 'oe')
+    .replace(/[üÜ]/g, 'ue')
+    .replace(/ß/g, 'ss')
+    .normalize('NFKD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+/** `leanscope-<repositoryPathName>-<id>`, the path name part cut so the whole stays within 64 characters. */
+export function repositoryServerName({ repositoryPathName, repositoryId }) {
+  const suffix = `-${repositoryId}`;
+  const room = MAX_SERVER_NAME - 'leanscope-'.length - suffix.length;
+  const full = repositoryPathNameSlug(repositoryPathName, repositoryId);
+  // Too long: cut at the last hyphen that fits, so no word is cut in half; one endless word is cut hard.
+  const head = full.slice(0, room + 1);
+  const hyphen = head.lastIndexOf('-');
+  const cut = full.length <= room ? full : hyphen > 0 ? head.slice(0, hyphen) : full.slice(0, room);
+  const slug = cut.replace(/-+$/, '');
+  return `leanscope-${slug}${suffix}`;
+}
+
+/** The variable a repository server's token lives in: `LEANSCOPE_MCP_TOKEN_<id>`. */
+export const repositoryTokenEnv = (repositoryId) => `LEANSCOPE_MCP_TOKEN_${repositoryId}`;
+
+/** The VS Code input that holds a repository server's token (Local sessions, `--secrets prompt`). */
+export const repositoryTokenInput = (repositoryId) => `leanscope-token-${repositoryId}`;
+
+export function repositoryServer(options) {
   const agents = SERVERS.find((s) => s.name === 'leanscope-agents');
   return {
-    name: projectServerName(name),
-    path: repositoryId === undefined ? '/mcp' : `/mcp/${repositoryId}`,
+    name: repositoryServerName(options),
+    path: `/mcp/${options.repositoryId}`,
     headers: agents.headers,
   };
 }
 
-export function projectTokenSecret(name) {
+export function repositoryTokenSecret({ repositoryId }) {
   return {
     id: 'token',
-    env: projectTokenEnv(name),
-    label: `LeanScope personal team-repos access token for ${projectServerName(name)}`,
+    env: repositoryTokenEnv(repositoryId),
+    label: `LeanScope personal team-repos access token for repository ${repositoryId}`,
     help: secret('token').help,
     required: true,
   };
 }
 
-/** The servers a setup writes: the default three, or the one project server with `--name`. */
+/** The servers a setup writes: the default three, or the one repository server with `--repository-path-name`. */
 export const serversFor = (options = {}) =>
-  options.name ? [projectServer(options)] : SERVERS;
+  options.repositoryPathName ? [repositoryServer(options)] : SERVERS;
 
-/** The secrets those servers use: with `--name`, the project's token replaces the shared one. */
+/** The secrets those servers use: with `--repository-path-name`, the repository's token replaces the shared one. */
 export const secretsFor = (options = {}) =>
-  options.name ? SECRETS.map((s) => (s.id === 'token' ? projectTokenSecret(options.name) : s)) : SECRETS;
+  options.repositoryPathName ? SECRETS.map((s) => (s.id === 'token' ? repositoryTokenSecret(options) : s)) : SECRETS;
 
 export const secret = (id, options) => {
   const found = secretsFor(options).find((s) => s.id === id);
@@ -118,7 +181,7 @@ export const url = (server) => `${MCP_HOST}${server.path}`;
 
 /**
  * The secrets a config should reference: every required one plus the optional ones in `keys`
- * (`undefined` = all of them). `options` picks the project's token with `--name`.
+ * (`undefined` = all of them). `options` picks the repository's token with `--repository-path-name`.
  */
 export function selectedSecrets(keys, options) {
   return secretsFor(options).filter((s) => s.required || keys === undefined || keys.includes(s.id));

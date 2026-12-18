@@ -10,8 +10,9 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { MARKETPLACE, MCP_HOST, PLUGIN, secret, serversFor, url } from './catalog.mjs';
+import { MARKETPLACE, MCP_HOST, MCP_HOST_ALIASES, PLUGIN, repositoryOfServer, secret, serversFor, url } from './catalog.mjs';
 import { leanscopeEntries } from './inspect.mjs';
+import { defaultProfile } from './token-store.mjs';
 
 const PROFILES = ['.zshenv', '.zshrc', '.zprofile', '.bashrc', '.bash_profile', '.profile'];
 
@@ -33,6 +34,10 @@ const RELOAD_WINDOWS = {
   cursor: 'quit Cursor completely and start it again',
 };
 
+/** What the user does so `clientId` sees a variable that was set after it started. */
+export const reloadStep = (clientId, windows = process.platform === 'win32') =>
+  (windows ? RELOAD_WINDOWS : RELOAD)[clientId] ?? (windows ? 'restart the client' : 'restart the client from a new terminal');
+
 /**
  * The PowerShell line that stores `name` as a Windows *user* variable from a masked prompt: the
  * value never appears on a command line or in the history (unlike `setx`).
@@ -49,23 +54,31 @@ export async function check(context, client, options, deps = {}) {
   const doFetch = deps.fetch ?? globalThis.fetch;
   const windows = (deps.platform ?? process.platform) === 'win32';
   const userEnv = deps.userEnv ?? windowsUserValue;
-  const reload = (id) =>
-    (windows ? RELOAD_WINDOWS : RELOAD)[id] ?? (windows ? 'restart the client' : 'restart the client from a new terminal');
+  const reload = (id) => reloadStep(id, windows);
   const lines = [];
   const next = [];
   let ok = true;
   const say = (mark, text) => lines.push(`${mark} ${text}`);
   const setup = join(context.kit, 'scripts', 'setup-mcp.mjs');
-  const project = options.name ? ` --name ${options.name}` : '';
-
-  const TOKEN = secret('token', options);
-  const servers = serversFor(options);
-  // The server that answers `get_credential_permissions`: admin, or the project's root server.
-  const probed = servers.find((s) => s.name === 'leanscope-admin') ?? servers[0];
 
   // 1. The config file.
   const file = client.target(context);
   const text = existsSync(file) ? readFileSync(file, 'utf8') : undefined;
+
+  // `--repository` without `--repository-path-name`: that repository's server as the file names it (e.g. copied
+  // from LeanScope classic), else a placeholder, so the steps below still name its token.
+  if (options.repositoryId !== undefined && !options.repositoryPathName) {
+    const found = registeredServers(client.id, text, []).find((n) => repositoryOfServer(n) === options.repositoryId);
+    options = { ...options, repositoryPathName: found ?? '<repository-path-name>' };
+  }
+  const project = options.repositoryPathName
+    ? ` --repository-path-name ${options.repositoryPathName} --repository ${options.repositoryId}`
+    : '';
+
+  const TOKEN = secret('token', options);
+  const servers = serversFor(options);
+  // The server that answers `get_credential_permissions`: admin, or the repository's root server.
+  const probed = servers.find((s) => s.name === 'leanscope-admin') ?? servers[0];
   const registered = registeredServers(client.id, text, servers);
   const allThere = servers.every((s) => registered.includes(s.name));
   if (text === undefined) {
@@ -80,11 +93,14 @@ export async function check(context, client, options, deps = {}) {
       next.push(`run the setup: node ${setup} --clients claude-code`);
     }
   } else if (allThere) {
-    const stale = staleHosts(text);
-    if (stale.length === 0) say('✓', `${client.name}: ${file} registers ${registered.join(', ')}.`);
+    // Only the servers checked here count: other leanscope-* entries (e.g. the generic set next to a
+    // repository server) may point elsewhere without making these wrong.
+    const checked = servers.map((s) => s.name);
+    const stale = staleHosts(client.id, text, checked);
+    if (stale.length === 0) say('✓', `${client.name}: ${file} registers ${checked.join(', ')}.`);
     else {
       ok = false;
-      say('✗', `${client.name}: ${file} registers ${registered.join(', ')}, but at ${stale.join(', ')} instead of ${MCP_HOST}.`);
+      say('✗', `${client.name}: ${file} registers ${checked.join(', ')}, but at ${stale.join(', ')} instead of ${MCP_HOST}.`);
       next.push(`run the setup again, it points the servers at ${MCP_HOST}: node ${setup} --clients ${client.id}${project}`);
     }
   } else {
@@ -93,8 +109,8 @@ export async function check(context, client, options, deps = {}) {
     say('✗', `${client.name}: ${file} lacks ${missing.join(', ')}.`);
     next.push(`run the setup: node ${setup} --clients ${client.id}${project}`);
   }
-  // The repository a project server is bound to: the one named now, else the one in its URL.
-  const bound = options.name ? options.repositoryId ?? boundRepository(text, probed.name) : undefined;
+  // The repository a repository server is bound to.
+  const bound = options.repositoryPathName ? options.repositoryId : undefined;
 
   // 2. The secrets. Only clients that read the environment depend on them. Where they are kept:
   //    on Windows the user environment, elsewhere an `export` line in a shell profile.
@@ -167,7 +183,7 @@ export async function check(context, client, options, deps = {}) {
     const result = await probe(deps.probeUrl ?? url(probed), token, doFetch, probed.name);
     const which = fromStore ? `the token in ${tokenStored[0]}` : 'that token';
     if (result.ok && bound !== undefined && !result.ids.includes(bound)) {
-      // Accepted, but for another repository: a project/token mismatch, not a setup problem.
+      // Accepted, but for another repository: a repository/token mismatch, not a setup problem.
       ok = false;
       say(
         '✗',
@@ -182,11 +198,6 @@ export async function check(context, client, options, deps = {}) {
     } else {
       say(result.ok ? '✓' : '✗', `${probed.name} with ${which}: ${result.text}`);
       if (!result.ok) ok = false;
-      if (result.ok && options.name && bound === undefined && result.ids.length === 1) {
-        lines.push(
-          `  ${probed.name} isn't bound to a repository. To bind it to ${result.ids[0]} (no repositoryId in the tools, and a wrong token fails instead of reading another repository): node ${setup} --clients ${client.id}${project} --repository ${result.ids[0]}`,
-        );
-      }
     }
     if (result.rejected) {
       next.push(
@@ -214,20 +225,27 @@ export async function check(context, client, options, deps = {}) {
   return { ok, lines: lines.map((l) => l.replaceAll('<project>', context.project)) };
 }
 
-/** The repository id in the URL of `serverName`'s entry (`…/mcp/<id>`), or undefined. */
-function boundRepository(text, serverName) {
-  if (!text) return undefined;
-  const at = text.indexOf(serverName);
-  if (at < 0) return undefined;
-  const match = text.slice(at).match(/https?:\/\/[^"\s]*?\/mcp(?:\/(\d+))?(?=["\s])/);
-  return match?.[1] === undefined ? undefined : Number(match[1]);
+/** The LeanScope MCP hosts in a client's file other than the catalog's (e.g. the old dev host). */
+function staleHosts(clientId, text, names) {
+  const hosts = names.map((name) => hostOf(serverUrl(clientId, text, name))).filter(Boolean);
+  return [...new Set(hosts)].filter((h) => h !== MCP_HOST && !MCP_HOST_ALIASES.includes(h));
 }
 
-/** The LeanScope MCP hosts in a client's file other than the catalog's (e.g. the old dev host). */
-function staleHosts(text) {
-  const hosts = [...text.matchAll(/https:\/\/[a-z0-9.-]*\.leanscope\.ai(?=\/mcp\/)/g)].map((m) => m[0]);
-  return [...new Set(hosts)].filter((h) => h !== MCP_HOST);
+/** The URL `name` is registered at in a client's file, or undefined. */
+function serverUrl(clientId, text, name) {
+  if (clientId === 'codex') {
+    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(`^\\[mcp_servers\\.${escaped}\\]\\s*\\nurl = "([^"]+)"`, 'm').exec(text)?.[1];
+  }
+  try {
+    const config = JSON.parse(text);
+    return (config.servers ?? config.mcpServers ?? config)?.[name]?.url;
+  } catch {
+    return undefined;
+  }
 }
+
+const hostOf = (value) => /^https:\/\/[a-z0-9.-]*\.leanscope\.ai(?=\/mcp\/)/.exec(value ?? '')?.[0];
 
 /** The leanscope-* servers (or, for Claude Code, the enabled plugin) a client's file registers. */
 function registeredServers(clientId, text, servers) {
@@ -240,7 +258,8 @@ function registeredServers(clientId, text, servers) {
     }
   }
   if (clientId === 'codex') {
-    return servers.map((s) => s.name).filter((n) => text.includes(`[mcp_servers.${n}]`));
+    const names = [...text.matchAll(/^\[mcp_servers\.(leanscope-[a-z0-9-]+)\]$/gm)].map((m) => m[1]);
+    return names.filter((n) => servers.some((s) => s.name === n) || repositoryOfServer(n) !== undefined);
   }
   return leanscopeEntries(text).map((e) => e.name);
 }
@@ -292,14 +311,10 @@ function windowsUserValue(name) {
   }
 }
 
-/** The profile a new terminal reads, by login shell. */
-function defaultProfile(home, env) {
-  return join(home, (env.SHELL ?? '').endsWith('bash') ? '.bashrc' : '.zshrc');
-}
 
 /**
  * Ask the server which repositories the token reaches: MCP `initialize`, then `tools/call`
- * `get_credential_permissions` (leanscope-admin, or a project's root server).
+ * `get_credential_permissions` (leanscope-admin, or a repository's root server).
  * Returns { ok, rejected, ids, text }. Never puts the token or the raw answer into `text`.
  */
 export async function probe(endpoint, token, doFetch = globalThis.fetch, serverName = 'leanscope-admin') {
@@ -340,9 +355,14 @@ export async function probe(endpoint, token, doFetch = globalThis.fetch, serverN
       }
       return { ok: false, text: `the server couldn't check it: ${errorText.slice(0, 200)}` };
     }
-    const ids = r?.structuredContent?.repositoryIds ?? safeJson(errorText)?.repositoryIds;
+    const answer = r?.structuredContent ?? safeJson(errorText) ?? {};
+    const ids = answer.repositoryIds;
     if (Array.isArray(ids)) {
-      return { ok: true, ids, text: `ok, the token reaches repository ${ids.join(', ') || '(none)'}.` };
+      // `repositoryPathName` (group plus name) comes for an access token only, from servers ≥ 0.16.4.
+      const repositoryPathName = typeof answer.repositoryPathName === 'string' && answer.repositoryPathName.trim()
+        ? answer.repositoryPathName.trim()
+        : undefined;
+      return { ok: true, ids, kind: answer.kind, repositoryPathName, text: `ok, the token reaches repository ${ids.join(', ') || '(none)'}.` };
     }
     return { ok: false, text: `unexpected answer from ${serverName}.` };
   } catch (error) {

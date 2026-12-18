@@ -5,15 +5,13 @@
 // which read the portable files instead: those need `copilot-cli`.
 
 import { join } from 'node:path';
-import { DEFAULT_PROMPTED_KEYS, projectServerName, renderServers, selectedSecrets } from '../catalog.mjs';
+import { DEFAULT_PROMPTED_KEYS, repositoryTokenInput, renderServers, selectedSecrets } from '../catalog.mjs';
 import { mergeServers, parse, stringify } from '../json.mjs';
 
 const INPUT_PREFIX = 'leanscope-';
-// A project's token (`--name`) gets its own input, named after its server; the LLM keys are shared.
+// A repository server's token (`--repository-path-name`) gets its own input, named after its repository; the LLM keys are shared.
 const inputId = (secret, options) =>
-  options.name && secret.id === 'token'
-    ? `${projectServerName(options.name)}-token`
-    : `${INPUT_PREFIX}${secret.id}`;
+  options.repositoryPathName && secret.id === 'token' ? repositoryTokenInput(options.repositoryId) : `${INPUT_PREFIX}${secret.id}`;
 
 const keysFor = (options) =>
   options.keys ?? (options.secrets === 'env' ? undefined : DEFAULT_PROMPTED_KEYS);
@@ -47,7 +45,7 @@ export default {
   merge(text, { servers, inputs }, file) {
     const config = mergeServers(parse(text, file), 'servers', servers);
     // Ours are rewritten; an older one of ours stays only while a server in the file still uses
-    // it (another project's token, a key the other set prompts for). Switching to env drops them.
+    // it (another repository's token, a key the other set prompts for). Switching to env drops them.
     // Everyone else's inputs stay as they are.
     const used = JSON.stringify(config.servers);
     const fresh = new Set(inputs.map((i) => i.id));
