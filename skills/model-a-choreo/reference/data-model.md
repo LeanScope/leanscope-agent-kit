@@ -216,6 +216,10 @@ address; the server starts or resumes a session of its entry choreo. Values are 
   like a choreo's theme edge). In the app's session it is the theme of every choreo and step that
   has none of its own, the hub's tasks included. **Leave a hub app's choreos without a theme**, so
   the app is the one place.
+- **The app brings its Config** the same way (agent server 0.209.0): a relationship from the app
+  resource to a Config (`REFERENCES`), with the app's overrides on that edge. In the app's session
+  it is the Config of every choreo without one of its own. **Leave a hub app's choreos without a
+  Config** too; attach one to a choreo only to differ from the app.
 - **The page** is the `--uiBaseUrl` (`007cf18d-0ddd-42dc-8f6a-b9fbef5c9457`) of the app's theme, as
   an override on the app's theme edge, used verbatim. A running choreo whose own theme states a
   `uiBaseUrl` opens there instead. The server adds the address:
@@ -229,7 +233,8 @@ address; the server starts or resumes a session of its entry choreo. Values are 
 ## Config
 
 Attach an existing Config (or create `config --IS--> 8bf480b7-…`) to the scenario — or to one step to
-change only that step — and override, as strings `"true"` / `"false"`:
+change only that step, or to the app resource for every choreo of an app (see above) — and override,
+as strings `"true"` / `"false"`:
 
 | Parameter | Guid | Default |
 | --- | --- | --- |

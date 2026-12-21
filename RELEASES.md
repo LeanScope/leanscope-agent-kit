@@ -1,5 +1,10 @@
 # Release notes
 
+## 0.10.2 — 2026-12-21
+
+- **The app brings its Config** (agent server 0.209.0). `model-a-choreo` attaches the Config to the
+  app resource, next to its theme; a hub app's choreos attach none and run under the app's.
+
 ## 0.10.1 — 2026-12-21
 
 - **The app brings its theme** (agent server 0.208.0). `model-a-choreo` attaches the Theme to the
