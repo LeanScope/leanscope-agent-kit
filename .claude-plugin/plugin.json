@@ -2,7 +2,7 @@
   "name": "leanscope-agent-kit",
   "displayName": "LeanScope Agent Kit",
   "description": "Model, run and extend LeanScope choreos — scripted conversations between AI personas and humans — from your coding agent, on your own LeanScope repository and your own LLM keys.",
-  "version": "0.9.5",
+  "version": "0.10.0",
   "author": {
     "name": "LeanScope"
   },

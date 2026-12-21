@@ -75,7 +75,10 @@ Leave `actorSymbolRef` empty: the scenario's lead persona speaks. Do not write `
 | `actorRef` | a persona `_guid` (an AI participant) — or **omit it** for the human |
 | `userNeed` | the need, phrased as one: "Die Person möchte …" / "The user wants to …" — also for a choice option |
 | `revisitingScenarioStepRefs` | the loop: steps that ask this need again, then continue one step past its origin (`concepts.md`, *Loops*) |
-| `solvedScenarioRef` | an **epic**: the choreo that refines this need (another scenario). Picking the need continues the session into it (`concepts.md`, *Hubs and epics*) |
+
+An **epic** (a need another choreo refines) gets no extra field here: the other choreo points back
+at it with a section step (`isSection: true`, `epicUserBookletRefs` = [the need]), see *Hubs* below.
+Leave `solvedScenarioRef` empty; the agent server ignores a forward link to another choreo.
 
 A **human need always gets an input facet** attached (`ownerRef` = the need, no predicate). For free
 text that is a Message facet — see below.
@@ -171,7 +174,9 @@ choreo   --REFERENCES--> query       (or a bundle that HAS several queries)   ma
 
 ```
 hub step H   successorRefs = [H], predecessorRefs = [H]       the hub asks again after each task
-need N       originScenarioStepRef = H, no actorRef, solvedScenarioRef = task choreo T
+need N       originScenarioStepRef = H, no actorRef               no link to T: T points back at N
+task choreo T  head step S: isSection = true, empty title/line, no actor, epicUserBookletRefs = [N]
+             S.successorRefs = [T's first real step]             the session enters T at S
 need N --REFERENCES--> precondition P                         optional: N is disabled until …
 P      --IS-->         5a7d037c-…  (🚦 Precondition)
 P      --REFERENCES--> facet F                               … the session has answered F

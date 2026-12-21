@@ -63,6 +63,9 @@ Read these before writing anything — they are short and they are the contract:
   the need's `revisitingScenarioStepRefs` (`concepts.md`, *Loops*). Only a hub step may be its own
   successor (`concepts.md`, *Hubs and epics*).
 - Put a form on a choreo's last step: it is never asked. End with a closing step that asks nothing.
+- Link an epic forward with the need's `solvedScenarioRef`. The choreo that refines a need points
+  back at it: a silent head section with `epicUserBookletRefs` = [the need] (`concepts.md`, *Hubs
+  and epics*).
 - Name a published query after a screen, or leave it without a `key`; put `theme=`, a session token
   or the retired App `name` into an app's address (`data-model.md`, *Published queries*, *Apps*).
 - Leave a human need without its input facet (a Message facet for free text), or phrase `userNeed` as

@@ -1,5 +1,13 @@
 # Release notes
 
+## 0.10.0 — 2026-12-21
+
+- **Epics are linked from the choreo that refines them, never from the need.** `model-a-choreo` now
+  teaches the back reference: the task choreo starts with a silent section step whose
+  `epicUserBookletRefs` names the need, and the need names no choreo. The agent server 0.205.0 reads
+  only this link; a forward `solvedScenarioRef` to another choreo is ignored and reported. Before,
+  the kit taught the forward link, which LeanScope does not show anywhere.
+
 ## 0.9.5 — 2026-12-18
 
 - **New sentence to start the kit:** *"Use the quickstart skill of the leanscope-agent-kit plugin to

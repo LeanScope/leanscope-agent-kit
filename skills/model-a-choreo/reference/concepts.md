@@ -76,18 +76,28 @@ R  "Gehe auf die Nachricht der Person ein und stelle eine Rückfrage."   (no suc
 
 ## Hubs and epics — one session, several choreos
 
-A need can be too big to answer in one turn. Give it its own choreo: `solvedScenarioRef` = that
-choreo. The need is then an **epic**. Picking it continues the **same session** into the other
-choreo; when that choreo reaches its last step, the session comes back after the step that raised
-the epic. No new session, no new token, and the answers so far stay with the session.
+A need can be too big to answer in one turn. Give it its own choreo, and let that choreo **point
+back** at the need: its first step is a silent section (`isSection: true`, empty title and line, no
+actor) whose `epicUserBookletRefs` = [the need]. The need is then an **epic**. Picking it continues
+the **same session** into the other choreo, at that section; when that choreo reaches its last step,
+the session comes back after the step that raised the epic. No new session, no new token, and the
+answers so far stay with the session.
+
+The back reference is the **only** link. The need itself names no choreo: never set its
+`solvedScenarioRef` to another choreo (the agent server ignores it since 0.205.0 and warns). One
+need is refined by ONE choreo.
 
 A **hub** is a step that offers several epics and asks again after each one:
 
 ```
 H  "Was möchtest du tun?"          successorRefs = [H], predecessorRefs = [H]
-   N1: "Die Person möchte eine Aufnahme auswählen"   solvedScenarioRef = 📂 pick
-   N2: "Die Person möchte die Aufnahme anhören"      solvedScenarioRef = ▶️ play   (gated)
-   N3: "Die Person möchte die Aufnahme kommentieren" solvedScenarioRef = 🗒️ comment (gated)
+   N1: "Die Person möchte eine Aufnahme auswählen"
+   N2: "Die Person möchte die Aufnahme anhören"        (gated)
+   N3: "Die Person möchte die Aufnahme kommentieren"   (gated)
+
+📂 pick      S1 (isSection, epicUserBookletRefs = [N1]) ─► "Aufnahme wählen" ─► …
+▶️ play      S2 (isSection, epicUserBookletRefs = [N2]) ─► "Aufnahme abspielen" ─► …
+🗒️ comment   S3 (isSection, epicUserBookletRefs = [N3]) ─► "Aufnahme kommentieren" ─► …
 ```
 
 - Several epics on a step → the human picks one (a choice). Exactly one → it is entered without
