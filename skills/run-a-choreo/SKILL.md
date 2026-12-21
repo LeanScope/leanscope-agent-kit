@@ -40,8 +40,9 @@ loop:
   voices, and see the theme. Your turn-by-turn loop and the browser are the same session. It
   carries the session token, so treat it like a password; the page removes the token from the
   address bar when it loads. It has no `theme=`: the session wears the theme its choreo is bound to.
-  If that theme sets a `--uiBaseUrl` (an app's own page), `uiUrl` points there instead of the agent
-  server's UI, and the page may be a local dev server the user has to run.
+  If that theme sets a `--uiBaseUrl`, `uiUrl` points there instead of the agent server's UI, and
+  the page may be a local dev server the user has to run. A choreo run directly never wears an
+  app's theme: a hub app's choreos, which attach none, open in the agent server's own UI here.
 - **Hubs.** At a hub step the question is a choice of tasks (`oneOf`). An option with
   `disabled: true` cannot be picked yet (a 🚦 precondition is unmet): sending it gets the same
   question again. Picking a task continues the same session into the task's choreo (an epic), and

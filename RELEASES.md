@@ -1,5 +1,12 @@
 # Release notes
 
+## 0.10.1 — 2026-12-21
+
+- **The app brings its theme** (agent server 0.208.0). `model-a-choreo` attaches the Theme to the
+  app resource and sets the page (`--uiBaseUrl`) on that edge; a hub app's choreos attach none.
+  `run-a-choreo` notes that such a choreo run directly opens in the agent server's own UI.
+- The app parameter table lists `supportMode` (agent server 0.207.0).
+
 ## 0.10.0 — 2026-12-21
 
 - **Epics are linked from the choreo that refines them, never from the need.** `model-a-choreo` now

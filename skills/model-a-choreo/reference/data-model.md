@@ -206,15 +206,21 @@ address; the server starts or resumes a session of its entry choreo. Values are 
 | `openIn` | `1ec22e84-d70f-4bc9-a985-439143797b7e` | `tab` (default) or `embedded` |
 | `sessionScope` | `c12fb178-8cc2-4d73-9b6d-fad1daa3f9d2` | `fresh` (default): every launch is a new session; `account`: one session per signed-in user, resumed on every launch |
 | `sessionIdleTimeoutInMinutes` | `c94dc763-068a-4437-a053-20e0f9417e15` | end the session this long after the latest launch (the record stays; the next launch resumes it); empty or `0` = never |
+| `supportMode` | `4a878371-a50f-4d4b-8ad1-d8290351dee0` | `reactive`, `proactive` or `dev`: put on the app's address as `&supportMode=` (how the support widget accompanies the session); empty or `off` = none |
 
 - The app's **title** is its `line`; its **name on URLs** is its `customId` (lowercase words with
   `-`, e.g. `reviews`); without one, its `_guid` is used. There is no `name` parameter any more.
 - **Give the choreos a `customId` too** (`main`, `play-recording`): a launch can name a task by it,
   and the address shows it. A customId only has to be unique among the choreos the app can run.
-- **The page** is the `--uiBaseUrl` (`007cf18d-0ddd-42dc-8f6a-b9fbef5c9457`) of the theme the entry
-  choreo references, as an override on that theme edge, used verbatim. The server adds the address:
+- **The app brings its theme**: a relationship from the app resource to the Theme (`REFERENCES`,
+  like a choreo's theme edge). In the app's session it is the theme of every choreo and step that
+  has none of its own, the hub's tasks included. **Leave a hub app's choreos without a theme**, so
+  the app is the one place.
+- **The page** is the `--uiBaseUrl` (`007cf18d-0ddd-42dc-8f6a-b9fbef5c9457`) of the app's theme, as
+  an override on the app's theme edge, used verbatim. A running choreo whose own theme states a
+  `uiBaseUrl` opens there instead. The server adds the address:
   `<uiBaseUrl>?repo=<id>&app=<app ref>&choreo=<running choreo ref>&sessionToken=…`. Without a
-  theme `uiBaseUrl` the app opens in the agent server's own UI. Never put `theme=` on a URL: a
+  `uiBaseUrl` the app opens in the agent server's own UI. Never put `theme=` on a URL: a
   session wears the theme it is bound to.
 - `POST /api/v1/apps/<app ref>/launch` `{ repositoryId, overrides: { choreo: <ref> } }` launches it,
   optionally straight into a task the entry offers as an epic. The kit authors apps; it does not
