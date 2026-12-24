@@ -5,30 +5,47 @@
 | Piece | Is | Notes |
 | --- | --- | --- |
 | **Scenario** | the choreo | `title` is its name; `primaryActorRef` names the persona who leads every step. Steps point at it (`scenarioRef`); it does not list them. |
-| **ScenarioStep** | one beat of the conversation | `line` is the lead persona's **task** for this beat ("Greet the user and ask for their name") — an instruction, not a verbatim script. |
+| **ScenarioStep** | one beat of the conversation | `line` is the lead persona's **task** for this beat ("Greet the user and ask for their name") — an instruction to the persona, not a verbatim script. |
 | **Persona** | someone who speaks | `name`, `instructions`, `quote`, motivations, frustrations, profile. The lead persona comes from the scenario. |
 | **UserStory** | a need raised at a step | Who must act (`actorRef`: a persona = an AI participant; empty = the human) and what they need (`userNeed`). Used for answers, choices, extra speakers and loops. |
 | **Resource** | anything attached | A question form (facet), Config, model, theme, worker, Inventory. What it is comes from its `IS` relationship to a platform type. |
-| **ResourceRelationship** | an edge between two things | `ownerRef` → `resourceRef`, optional `predicate`, and `parameterOverrides` that configure this one use. |
+| **ResourceRelationship** | an edge between two things | `ownerRef` → `resourceRef`, a `predicate` (always write one, write rule 9), and `parameterOverrides` that configure this one use. |
 
 ## Turns
 
 **Every step is an agent turn**: the lead persona acts on the step's `line`. A step becomes a
 **human turn** only when it asks something:
 
-- **A question form** — an input facet attached to the step. The human gets a form; on submit the
-  choreo moves on without another model call.
-- **A free-text answer** — a **human need** on the step: a UserStory with an empty `actorRef`, with
-  a 💬 Message facet attached to the need (`need → facet`, no predicate; keywords `key = message`,
-  `type = string`, see `data-model.md`). The human gets that text box. Always attach the facet: it is
+- **A human need with its form** — a UserStory on the step with an empty `actorRef`, and an input
+  facet attached **to the need** (`need --REFERENCES--> facet`). The human gets that form; on submit
+  the choreo moves on without another model call. For free text the facet is a 💬 Message facet
+  (keywords `key = message`, `type = string`, see `data-model.md`). Always attach the facet: it is
   what the need asks, and a loop asks it again on every round (see *Loops*).
+- **The need owns what belongs to it.** When a step has a need, attach the facet and any worker or
+  function around it to the need, not to the step: the need's form travels with it into a choice
+  option, while a form on the step makes every option of that step drop its own form. Only a step
+  without a need owns a form directly.
 
 **Phrase every `userNeed` as the need** of whoever must act — "Die Person möchte sagen, worüber sie
 sprechen möchte", "The user wants to know what the repository contains" — never as an instruction
 ("Ask for …") or a bare label ("Antworten"). The session phrases questions and option labels from it.
 
 A step that asks nothing moves on by itself after the persona has spoken (unless a Config with
-`autoTransition = "false"` holds it until the human presses Continue).
+`autoTransition = "false"` holds it until the human presses Continue; that holds only the moves the
+engine makes on its own, not the move right after a submit or a pick).
+
+**Write every `line` as an instruction to its actor**, imperative and addressed to the persona
+("Ask …", "Tell …", "Respond to …") — not in the first person, not as a result ("The user has
+chosen …"), not as a request to the user. List every `line` for the user before writing them.
+
+- A condition on the step that **asks** ("if yes, give the link") cannot act on the answer: put it on
+  the **successor**, which sees the answer.
+- Say a behavioural rule once, where it applies: a rule for one kind of step goes into that step's
+  `line`, not into the persona, every `line` and the need at once (it turns into a verbal tic).
+- Content meant for a page: mark what is spoken and what is background. Example phrases get copied
+  word for word.
+- A link the persona should offer: write it as a Markdown link `[label](url)` in the `line`. A voice
+  skips the URL and the app labels the link's button with the label.
 
 **More speakers**: a UserStory with `actorRef` = another persona makes that persona answer after the
 lead, with no human input. Several of them make a panel.
@@ -37,11 +54,13 @@ lead, with no human input. Several of them make a panel.
 
 - **Entry**: the step with an empty `predecessorRefs`.
 - **Next**: `successorRefs`. Write `predecessorRefs` on the other side too — both directions, always.
-- **End**: a step with no successors.
+- **End**: a step with no successors. "No successors" is not yet terminal: check first whether a
+  need revisits it (`revisitingScenarioStepRefs`), an epic returns past it, or it is a hub. A step
+  after an agenda or conversation loop can still ask something.
 - **Choice** (the human picks 1 of N, going **forward**): on step C, one human need per option
   (`originScenarioStepRef` = C, `userNeed` phrased as that need); C has one successor per option, and
   each successor names its option in `triggeringUserStoryRefs`. An option may carry its own form,
-  revealed when it is picked.
+  revealed when it is picked: the facet attached to that option's need.
 - **Several successors without a choice**: the engine lets a model pick the most fitting one, guided by
   the successors' `triggeringUserStoryRefs`.
 - `triggeringUserStoryRefs` is for **forward branches only**. Never use it, or a `successorRefs` entry
@@ -60,8 +79,14 @@ A loop is declared by the **need**, with `revisitingScenarioStepRefs`:
 - The return **replaces** `R`'s own successors and choices. `R` needs no `successorRefs`; a forward
   branch on `R` is ignored. `O` must have a successor, and `N` must not originate at `R` itself (`O` ≠ `R`).
 - Every round takes a human answer, so the loop can run without limit — it ends when the user closes
-  the session. An exit option inside the loop is not covered here: agree it with the user and prove
-  it with `run-a-choreo` before relying on it.
+  the session, or through an exit:
+- **The exit: a step revisited by two or more needs.** It speaks its own turn first, then offers a
+  menu of those needs (their titles, without a model call). Each pick continues one step past that
+  need's origin. Give the exit its own need, from another origin step whose successor leads on (or
+  to the closing step), and add `R` to its `revisitingScenarioStepRefs` too. Prove it with
+  `run-a-choreo`.
+- **Never infer a loop's or a branch's destination from a sketch** the user drew: ask, showing the
+  candidate paths.
 
 **A chat that loops** (the most common shape) needs two steps:
 
@@ -80,8 +105,11 @@ A need can be too big to answer in one turn. Give it its own choreo, and let tha
 back** at the need: its first step is a silent section (`isSection: true`, empty title and line, no
 actor) whose `epicUserBookletRefs` = [the need]. The need is then an **epic**. Picking it continues
 the **same session** into the other choreo, at that section; when that choreo reaches its last step,
-the session comes back after the step that raised the epic. No new session, no new token, and the
-answers so far stay with the session.
+the session comes back after the step that raised the epic. No new session, no new token.
+**Don't rely on one task seeing another task's answers**: a step in a later task did not see what the
+user answered in an earlier one. To share an answer between tasks, keep it in the entry choreo's
+🍱 Inventory, which stays with the whole session. An epic runs on the session's language model; a
+model attached to the epic's own choreo is ignored.
 
 The back reference is the **only** link. The need itself names no choreo: never set its
 `solvedScenarioRef` to another choreo (the agent server ignores it since 0.205.0 and warns). One
@@ -104,6 +132,8 @@ H  "Was möchtest du tun?"          successorRefs = [H], predecessorRefs = [H]
   asking.
 - Epics nest: a task choreo may raise epics of its own.
 - Every task choreo ends with a step that asks nothing (see `data-model.md`, *Hubs*).
+- **Every question a task asks offers `back`**, its first question included: a `back` facet in the
+  form, or an option whose form is it. Without it the user cannot leave the task.
 - An app (`data-model.md`, *Apps*) usually has a hub as its entry choreo. Then the app is one
   session per user, and the address names the task that is running.
 
@@ -136,13 +166,18 @@ session runs.
 
 Attach an Inventory to the scenario and the choreo can **remember** answers across sessions:
 
-- the Inventory **declares a slot** for each question it should keep (`Inventory → Facet`);
-- an answer to a declared question is stored in the Inventory and **pre-fills** that step next time —
-  the step is not asked again;
+- the Inventory **declares a slot** for each question it should keep (`Inventory --REFERENCES--> Facet`);
+- an answer to a declared question is stored in the Inventory. Next time, by default, it is
+  **submitted without asking**;
+- **asked again, pre-filled**: override the facet's `default` with `{{keptInput}}` on the slot edge
+  (`Inventory --REFERENCES--> facet`). The step is then asked on every run, with the kept answer
+  filled in. (Facet keyword `askAgain` is gone since agent server 0.215.0.)
 - answers to undeclared questions live only in their session.
 
-To ask again, the user deletes the stored answer in LeanScope. An Inventory in `collect` mode keeps
-every session's answer side by side instead of pre-filling.
+Two edges, two jobs: the need's edge **asks** the facet, the Inventory's slot edge **keeps** its
+answer. Neither replaces the other. An Inventory can serve several choreos: list every choreo that
+references it before changing its slots. An Inventory in `collect` mode keeps every session's answer
+side by side instead of pre-filling. Every facet `default` pre-fills a form, authored ones included.
 
 ## Live voice calls
 
@@ -152,5 +187,7 @@ when they are answered. Needs the user's OpenAI key.
 
 ## Workers
 
-A worker lets a step call the user's own code (skill `write-a-worker`): attached to a step it runs
-when the step is entered; attached to a UserStory it runs every time that need is answered.
+A worker lets a choreo call the user's own code (skill `write-a-worker`). Attached to a need (the
+default when the step has one) it runs every time that need is answered; attached to a step without
+a need it runs when the step is entered. A worker or function attached to the **scenario** turns its
+argument facets into a form on the first step.

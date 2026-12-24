@@ -18,7 +18,9 @@ the `leanscope-agents` MCP server — as the user, on the user's own LLM keys.
    unless that note names one or the user picks it. If they are missing, or the token is rejected, run the `leanscope-quickstart`
    skill first.
 2. You know the choreo's `_guid` (the scenario to run). If the user does not, find it with the
-   `leanscope-graphql` server: query the repository's scenarios and let the user pick by name.
+   `leanscope-graphql` server: list the repository's choreos with
+   `scenarios(where: { type: { eq: Choreo } }) { _guid title }` (recorded
+   sessions are scenarios too) and let the user pick by name.
 3. **Never** ask for, accept or pass an API key in chat or in a tool argument. Keys travel from the
    user's environment through the MCP configuration (`X-LeanScope-Key-<vendor>` headers).
    `session_start` reports which vendors' keys arrived (`keysSent`) — names only. A choreo with a
@@ -30,7 +32,7 @@ the `leanscope-agents` MCP server — as the user, on the user's own LLM keys.
 ```
 session_start(choreoScenarioGuid)            → sessionToken, uiUrl
 loop:
-  session_get_next_step(sessionToken, waitSeconds=20)
+  session_get_next_step(sessionToken, waitSeconds=20)    (at most 30)
     status "working" → call again
     status "asking"  → answer it (below), then session_submit(sessionToken, data)
     status "ended"   → stop; report endReason
@@ -57,12 +59,38 @@ loop:
   say which answers you made up.
 - Choices are in the schema (`enum` / `oneOf` with `const` + `title`): send the `const`, show the
   user the `title`.
+- `data` is always one JSON object: anything else is refused (`400 not-a-json-object`).
+  `session_submit` fails when nothing is being asked; there is no per-field submit outside a live
+  call. `session_start` refuses an unknown key header by name and lists the known vendors.
+- **Unattended test answers** — when the user asked you to invent them — include at least one
+  counter-question, one push-back and one one-word reply, not only cooperative answers.
 
 ## Debugging
 
 - `session_get_transcript(sessionToken)` — who said what so far.
-- `session_get_log(sessionToken, limit)` — the agent server's own log of the session: model calls,
-  transitions, errors. Read it when a step behaves unexpectedly before changing the choreo.
+- `session_get_log(sessionToken, limit)` — the agent server's own log of the session (`limit` up to
+  2000, sessions of your own repositories only): model calls, transitions, errors. Read it when a
+  step behaves unexpectedly before changing the choreo.
+
+**Checklist before you change the choreo:**
+
+1. **Measure every hop**: what is authored → what is attached → what the session asked or a worker
+   received and returned. Fix the first hop that differs, not the last one you looked at.
+2. **Values resolve over a cascade**: the type's binding, then the attaching edges; the attaching
+   edge wins. Read `parameters_ { key value }` on each edge (`model-a-choreo` `data-model.md`,
+   *Reading*) before calling a value wrong.
+3. **Report "absent" from raw relationships and overrides**, not from a resolved view, and scope it
+   to what you searched (name the repositories you could reach).
+4. **Order the failures in the log**: the first may cause the next. Match each log line to its step
+   guid.
+5. **A hidden form is not always a bug**: a kept Inventory answer is submitted without asking. A
+   question shown as a plain text box → check the facet's data (its `IS` binding and keywords) first.
+6. **A rejection may come from an older server**: check the agent server's version before changing
+   authored data.
+7. **A green run does not close an intermittent bug.** Say how often you ran it.
+
+- Hubs on the wire: the pending step's `x-choreo` names the running choreo and `x-disabledBy` why an
+  option is disabled; a submit while the session already moved on answers `409 step-changed`.
 - Typical endings: `terminal` (reached the end), `infinite-loop` (the choreo kept looping without
   progress — check its transitions), `choreo-structure-changed` (a step the session needed was
   edited away while it ran).

@@ -79,8 +79,8 @@ export const SERVERS = [
  *   server name    `leanscope-<repositoryPathName>-<id>`, `<repositoryPathName>` being the slug of the
  *                  repository's path name (group plus repository name, as the admin channel's
  *                  `repositoryPathName` says it); at most 64 characters (the path name part is cut, never
- *                  the id), e.g. `leanscope-mindline-energy-segmentierung-energiekunden-2449`;
- *   token variable `LEANSCOPE_MCP_TOKEN_<id>`, e.g. `LEANSCOPE_MCP_TOKEN_2449`.
+ *                  the id), e.g. `leanscope-acme-research-customer-study-1234`;
+ *   token variable `LEANSCOPE_MCP_TOKEN_<id>`, e.g. `LEANSCOPE_MCP_TOKEN_1234`.
  * The repository id identifies the server: one server per repository. The LLM keys stay shared.
  */
 export const REPOSITORY_PATH_NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -107,7 +107,7 @@ export function repositoryPathNameSlug(repositoryPathName, repositoryId) {
 
 /**
  * A `--repository-path-name` from free text, such as the admin channel's `repositoryPathName`
- * ("Mindline Energy / Segmentierung Energiekunden") or a project folder: German umlauts and ß spelled out, other
+ * ("Acme Research / Customer Study") or a project folder: German umlauts and ß spelled out, other
  * accents dropped, lowercase, anything else a single hyphen. '' when nothing is left.
  */
 export function slugify(...parts) {

@@ -1,5 +1,39 @@
 # Release notes
 
+## 0.11.0 — 2026-12-24
+
+Checked against agent server 0.216 and MCP server 0.17. Choreos written with an older kit keep
+running; ask your agent to use `review-a-choreo` on them to see what it would change.
+
+- **New skill `review-a-choreo`.** Reads an existing choreo and reports every pattern the kit no
+  longer writes (facets on the step instead of the need, edges without predicate, loops built with
+  back links, a form on the last step, …), each with its fix. It changes nothing.
+- **New skill `style-a-choreo`.** Themes and Config in one place: derive a theme from the Default
+  Theme with only the values you change, a different look for one step, an app's page
+  (`uiBaseUrl`), and the start and transition switches.
+- **A step's facet and workers go on its need.** When a step has a need, `model-a-choreo` and
+  `write-a-worker` attach the form and the worker to the need, so a choice option keeps its own form.
+- **Every edge gets a predicate.** Attachments are `REFERENCES`; an edge without predicate to a type
+  would count as `IS`. A sub-type points at its parent type with `IS`.
+- **Remembered answers, asked again pre-filled** (agent server 0.215.0): `default = {{keptInput}}` on
+  the Inventory's slot edge. Without it a kept answer is submitted without asking. `askAgain` and the
+  Config's `keepInputs` are gone.
+- **`autoTransition = false`** holds only the moves the engine makes by itself, not the move after a
+  submit or a pick.
+- **New in the authoring guide:** how to write a step's `line`, the loop exit through a step two needs
+  revisit, `back` on every question of a task, why one task can't rely on another task's answers,
+  the facet keyword `examples`, the MCP Server, Decision Model and Agenda types, the GraphQL read
+  limits (no OR, query size), and the write limits (100 entities, 250 KB per write).
+- **`run-a-choreo` has a debugging checklist**, and lists only choreos, not recorded sessions.
+- `model-a-choreo/reference/deprecated.md` lists every *Don't* with its *Do instead*; the kit's tests
+  check its own skills against it.
+- Examples use neutral names (`acme-research-1234`) instead of real repositories.
+- **Claude Code in VS Code:** the extension runs `/plugin` only on its own. The kit now says so
+  wherever it hands out `/plugin configure` or `/plugin install`: open `/plugin` and use its menus.
+- **Plugin installed, servers missing** (Claude Code): the quickstart now recognises an empty token
+  after a reinstall, which makes Claude Code skip the servers without an error, and sends you to
+  *Configure* instead of running the setup again.
+
 ## 0.10.2 — 2026-12-21
 
 - **The app brings its Config** (agent server 0.209.0). `model-a-choreo` attaches the Config to the
@@ -112,7 +146,7 @@
   alone) is still there when you ask for it, and it is what Claude Code gets: its plugin carries
   one token, so it has no per-repository servers yet. The quickstart says so.
 - **`--name` is now `--repository-path-name`**, to tell the repository's path name apart from other
-  names. `--name` still works for this release. Free text such as `"Mindline Energy / Segmentierung"`
+  names. `--name` still works for this release. Free text such as `"Acme Research / Customer"`
   is turned into its slug.
 - **The `## LeanScope` note names the repository's path name**, next to its id.
 - **A long path name is cut at a hyphen**, never in the middle of a word, to stay within 64

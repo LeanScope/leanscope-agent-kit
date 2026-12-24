@@ -14,7 +14,9 @@ LeanScope tool is missing or fails.
 | `skills/leanscope-quickstart` | setup, several LeanScope repositories, connection problems; not for ordinary tasks while the tools work |
 | `skills/model-a-choreo` | create or change a choreo |
 | `skills/run-a-choreo` | run, test or debug a choreo |
-| `skills/write-a-worker` | let a step call the user's code |
+| `skills/write-a-worker` | let a need or step call the user's code |
+| `skills/review-a-choreo` | check an existing choreo, report what to fix; read only |
+| `skills/style-a-choreo` | theme, look per step, app page, Config (start / transition) |
 
 Three MCP servers: `leanscope-admin` (which repository the token names), `leanscope-graphql`
 (read/write the repository) and `leanscope-agents` (run sessions). A project set up with `--connect`
@@ -64,5 +66,9 @@ Rules that always apply:
 - Never send `action: "UPDATE"` to the LeanScope API; omit `action` (see
   `skills/model-a-choreo/reference/write-rules.md`).
 - Preview every repository write before applying it, and read it back afterwards.
+- Hand the user only a command you have run or looked up yourself, never one quoted from an error
+  message.
+- Bulk repository-wide work (rewriting a whole repository, backups) does not go through the model:
+  it is out of scope for this kit. Say so instead of starting it.
 
 Changing the kit itself, not using it? Follow `CONTRIBUTING.md`.

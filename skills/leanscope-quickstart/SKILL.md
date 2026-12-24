@@ -1,19 +1,21 @@
 ---
 name: leanscope-quickstart
-description: Use to set up or repair the LeanScope connection. Read it BEFORE calling any LeanScope tool, also when leanscope-* MCP servers are already registered, if the user wants to use or start with this agent kit ("I want to use the LeanScope agent kit") or asks to set up, connect or install LeanScope: registered tools don't prove that they belong to this project or that the token works. Only a server that the project's own files name counts; an empty project starts from scratch. Also use it as soon as a LeanScope MCP tool is missing or a call fails with "LeanScope did not accept the token", a wrong repository or a connection error, and for separate servers for several repositories. It checks the token first, has the user re-enter a rejected one in a masked window, and gives a project without a connection its own server. Not for ordinary LeanScope tasks (choreos, personas, scenarios) while the LeanScope tools work — use model-a-choreo, run-a-choreo or write-a-worker directly then.
+description: Use to set up or repair the LeanScope connection. Read it BEFORE calling any LeanScope tool, also when leanscope-* MCP servers are already registered, if the user wants to use or start with this agent kit ("I want to use the LeanScope agent kit") or asks to set up, connect or install LeanScope: registered tools don't prove that they belong to this project or that the token works. Only a server that the project's own files name counts; an empty project starts from scratch. Also use it as soon as a LeanScope MCP tool is missing or a call fails with "LeanScope did not accept the token", a wrong repository or a connection error, and for separate servers for several repositories. It checks the token first, has the user re-enter a rejected one in a masked window, and gives a project without a connection its own server. Not for ordinary LeanScope tasks (choreos, personas, scenarios) while the LeanScope tools work — use model-a-choreo, run-a-choreo, write-a-worker, review-a-choreo or style-a-choreo directly then.
 ---
 
 # LeanScope quickstart
 
 LeanScope runs **choreos**: scripted conversations between AI personas and a human — an interview,
 an onboarding, a panel discussion — authored as data in a LeanScope repository and run by the
-hosted agent server. This kit lets you, a coding agent, do three things for the user:
+hosted agent server. This kit lets you, a coding agent, do these things for the user:
 
 | The user wants to…                                   | Skill            | MCP server          |
 | ---------------------------------------------------- | ---------------- | ------------------- |
 | create or change a choreo, its personas or questions | `model-a-choreo` | `leanscope-graphql` |
 | try it out, answer it turn by turn, debug it         | `run-a-choreo`   | `leanscope-agents`  |
 | let a step call their own code                       | `write-a-worker` | both                |
+| check an existing choreo without changing it         | `review-a-choreo` | `leanscope-graphql` |
+| change its theme, look per step or Config            | `style-a-choreo` | `leanscope-graphql` |
 
 Everything runs **as the user**: their LeanScope repository, their personal team-repos access
 token, their own LLM keys.
@@ -149,7 +151,11 @@ Each server is in one of three states. Tell the user which one, because the fixe
   an account connector, or of a server this project doesn't name, don't count). This is missing
   configuration *for the session you are in*, even if a file elsewhere lists the server (a VS Code
   Copilot session skips `.vscode/mcp.json` servers that need an input). Go to step 2, *Run the
-  setup*.
+  setup*. **Exception, Claude Code:** the kit's plugin is installed and enabled, but its
+  `leanscope-*` servers are missing from `/mcp` (grey dots in `/plugin`). Then its token is empty,
+  typically after an uninstall and reinstall, and Claude Code silently doesn't start the servers.
+  Don't run the setup: tell the user to send `/plugin` on its own → **Installed** →
+  `leanscope-agent-kit` → ⚙︎ **Configure** → enter the token, then start a new session.
 - **wrong repository**: the token is accepted, but `repositoryIds` lacks the repository the
   project expects (its `## LeanScope` note, or the one the user named). That's a repository/token
   mismatch: the variable holds another repository's token, or the user is in the wrong project.
@@ -233,7 +239,7 @@ Keychain lookup, not the token.
      nor `--connect` replaces it. Pass on the step `--check` prints: in `.vscode/mcp.json` (no
      secret in it), hover the `= **********` after `${input:leanscope-token-<repositoryId>}`, click
      **Edit**, enter the token, then restart the server.
-   - **Claude Code:** `/plugin configure leanscope-agent-kit@leanscope`.
+   - **Claude Code:** `/plugin configure leanscope-agent-kit@leanscope` (CLI); in the VS Code extension, send `/plugin` on its own → **Installed** → `leanscope-agent-kit` → **Configure**.
    - **Generic servers** elsewhere: the steps `--check` prints.
 3. Reload (below), then call `get_credential_permissions` again. Only when it returns
    `repositoryIds`, go on.
@@ -266,7 +272,7 @@ LeanScope which repository the token opens (`repositoryIds`) and its path name
 (`repositoryPathName`: group plus name, in one string), stores the token
 as `LEANSCOPE_MCP_TOKEN_<id>` (macOS Keychain plus a line in the shell profile that reads it,
 Windows user environment variable, Linux keyring), and writes one server,
-`leanscope-<repositoryPathName>-<id>`, e.g. `leanscope-mindline-energy-segmentierung-2449`.
+`leanscope-<repositoryPathName>-<id>`, e.g. `leanscope-acme-research-customer-1234`.
 repositoryPathName and repositoryId are all that identifies it. It never prints the token. Relay its result by exit code:
 
 - **0, done**: LeanScope accepted the token. **Don't call the new server in this session** when the
@@ -308,7 +314,10 @@ Tell the user which file it wrote, and relay its `!` warnings. Once the token is
 
 For Claude Code, `claude-code` enables the kit's plugin, which brings the servers. Claude Code offers
 the install on the next session start (you can't run `/plugin` yourself), asks for the secrets and
-keeps them in the OS credential store; `/plugin configure leanscope-agent-kit@leanscope` changes them.
+keeps them in the OS credential store; `/plugin configure leanscope-agent-kit@leanscope` changes them
+(CLI). In the **VS Code extension** `/plugin` subcommands don't run: tell the user to send `/plugin`
+on its own and use **Installed** → `leanscope-agent-kit` → **Configure** (or **Marketplaces** →
+`leanscope` → **Update**).
 
 A plugin installed in **VS Code does not cover Claude Code** in the same editor, and the other way
 round: each has its own install.
@@ -390,7 +399,7 @@ reloads its servers. Tell the user the step for **their** client, as a command w
 
 | Client                  | After a config change                                                                                         | After setting or changing a variable                                                        |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| Claude Code             | start a new session (accept the plugin install); `/mcp` shows the servers                                     | none needed; run `/plugin configure leanscope-agent-kit@leanscope`, then start a new session          |
+| Claude Code             | start a new session (accept the plugin install); `/mcp` shows the servers                                     | none needed; configure the plugin (`/plugin configure leanscope-agent-kit@leanscope`; VS Code extension: `/plugin` → Installed → Configure), then start a new session |
 | VS Code, Local session  | Command Palette → **MCP: List Servers** → each `leanscope-*` server → **Start** (or **Restart**); enter the token in the masked dialog | — (prompted). A server that fails: **MCP: List Servers** → server → **Show Output**        |
 | VS Code, Copilot session | open a new Copilot session                                                                                   | quit VS Code completely (⌘Q), open a **new Terminal window**, run `code <project folder>` there, open a new Copilot session. Reload Window or reopening VS Code from the Dock is **not** enough: then VS Code doesn't hand the profile's variables to Copilot sessions |
 | Copilot CLI             | start a new `copilot` session; `/mcp` shows the servers                                                       | open a new terminal, run `copilot`                                                          |
@@ -407,18 +416,18 @@ apart. `--connect` finds the repositoryPathName and repositoryId from the token.
 window, the same server can be written with
 `--repository-path-name <repositoryPathName> --repository <id>`, when both are known: the ones the
 user named, or the id in a URL they copied from LeanScope classic (`…/mcp/<id>`). Free text such
-as `"Mindline Energy / Segmentierung"` is turned into its slug. (`--name` is the old name of
+as `"Acme Research / Customer"` is turned into its slug. (`--name` is the old name of
 `--repository-path-name` and still works.) The user then
 stores the token themselves (*Secrets*):
 
 ```sh
-node <kit>/scripts/setup-mcp.mjs --clients <id> --repository-path-name huk-erfassung --repository 2514
+node <kit>/scripts/setup-mcp.mjs --clients <id> --repository-path-name acme-intake --repository 4321
 ```
 
-It writes **one** server, `leanscope-huk-erfassung-2514`, that offers the admin, graphql and agents
-tools together. Bound to the repository (`https://mcp.leanscope.ai/mcp/2514`), its tools take no
+It writes **one** server, `leanscope-acme-intake-4321`, that offers the admin, graphql and agents
+tools together. Bound to the repository (`https://mcp.leanscope.ai/mcp/4321`), its tools take no
 `repositoryId`, and a token for another repository fails instead of reading the wrong one. Its
-token lives in `LEANSCOPE_MCP_TOKEN_2514`. The LLM keys stay the shared `LEANSCOPE_*_API_KEY`
+token lives in `LEANSCOPE_MCP_TOKEN_4321`. The LLM keys stay the shared `LEANSCOPE_*_API_KEY`
 variables. Another repository gets its own server next to it: nothing is overwritten.
 
 The names: server `leanscope-<repositoryPathName>-<id>` (at most 64 characters: the setup cuts the
@@ -468,7 +477,7 @@ remove or update that section.
 
 Pass the id as `repositoryId` to every `leanscope-graphql` tool:
 
-1. **The user named one** ("repository 2067"): use it.
+1. **The user named one** ("repository 12345"): use it.
 2. Otherwise the project's `## LeanScope` note in its `AGENTS.md`.
 3. Otherwise take it from `get_credential_permissions` on `leanscope-admin` (or the repository's
    server). A personal team-repos access token returns exactly one repository id.
@@ -485,8 +494,10 @@ another reason (channel missing, no network), say so with the cause and carry on
 
 Only now, with an accepted token: ask what the choreo should achieve, for whom, and whether one
 exists already. If they have one, find it: with `leanscope-graphql`, list the repository's
-scenarios by name (`search_schema` first, then `query_graphql`) and let the user pick. Then hand
-over to the matching skill above.
+choreos with `get_server_instructions` once, then `query_graphql`:
+`scenarios(where: { type: { eq: Choreo } }) { _guid title }` (`Choreo` is an enum value, unquoted;
+recorded sessions are scenarios too), and let the user pick. Then hand over to the matching skill
+above.
 
 ## Verify
 
