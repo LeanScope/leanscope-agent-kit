@@ -151,7 +151,7 @@ if (options.repositoryId !== undefined && (!Number.isSafeInteger(options.reposit
   fail('--repository needs --repository-path-name <repositoryPathName>: the server is named leanscope-<repositoryPathName>-<id>');
 }
 if (options.repositoryPathName !== undefined) {
-  // Free text such as "Mindline Energy / Segmentierung" becomes its slug; a slug stays as it is.
+  // Free text such as "Acme Research / Customer" becomes its slug; a slug stays as it is.
   options.repositoryPathName = slugify(repositoryPathNameSlug(options.repositoryPathName, options.repositoryId));
   if (!REPOSITORY_PATH_NAME.test(options.repositoryPathName)) {
     fail('--repository-path-name needs at least one letter or digit');
@@ -329,7 +329,7 @@ function repositoryNote(options, repositoryPathName) {
 function removeRepository() {
   const id = Number(option('remove-repository'));
   if (!Number.isSafeInteger(id) || id <= 0) {
-    console.error('✗ --remove-repository needs the repository id, a positive whole number: --remove-repository 2514');
+    console.error('✗ --remove-repository needs the repository id, a positive whole number: --remove-repository 4321');
     return 1;
   }
   const clientId = clientIds?.[0];

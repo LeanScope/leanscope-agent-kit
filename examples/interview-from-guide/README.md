@@ -6,8 +6,8 @@ question — whatever order the conversation took.
 
 ## The choreo, step by step
 
-1. **Upload the guide** — a step with an upload question (a facet with `format: data-url`,
-   `contentMediaType: text/markdown` or a Word document).
+1. **Upload the guide** — a step whose need asks an upload question (a facet with `format: data-url`,
+   `contentMediaType: text/markdown` or a Word document, attached to the need).
 2. **Turn the guide into questions** — a worker attached to the upload's need reads the document and
    declares one Inventory slot per question in the guide (LeanScope hosts a worker for this; ask for
    it to be attached).

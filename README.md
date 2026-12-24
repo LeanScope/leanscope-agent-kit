@@ -33,6 +33,8 @@ this chat: check step 1. In Claude Code you can also start it directly with
 | `model-a-choreo` | creates or changes a choreo: steps, personas, questions, branches, remembered answers |
 | `run-a-choreo` | starts a session, lets you answer it turn by turn, reads the transcript and the log |
 | `write-a-worker` | scaffolds an endpoint in your project that a step calls while the session runs |
+| `review-a-choreo` | checks an existing choreo against current authoring rules and reports what to fix, without changing it |
+| `style-a-choreo` | changes a choreo's look and pace: derives a theme, a look per step, an app's page, its Config |
 
 ## 1. The batteries
 
@@ -102,9 +104,13 @@ It writes references only, never a secret, and keeps every other server in the f
 /plugin install leanscope-agent-kit@leanscope
 ```
 
+In the **VS Code extension** these subcommands don't run: send `/plugin` on its own, add the
+marketplace `leanscope/leanscope-agent-kit` under **Marketplaces**, and install
+`leanscope-agent-kit` from it.
+
 The plugin brings the skills and all three MCP servers, and asks for the token and keys while it
-installs. To change them later: `/plugin configure leanscope-agent-kit@leanscope`. (The shell command
-`claude plugin install` doesn't ask; run `/plugin configure` afterwards.)
+installs. To change them later: `/plugin configure leanscope-agent-kit@leanscope` (CLI); in the VS Code extension, send `/plugin` on its own → **Installed** → `leanscope-agent-kit` → **Configure**. (The shell command
+`claude plugin install` doesn't ask; configure it afterwards.)
 
 This also applies to the **Claude Code extension in VS Code**: a plugin installed for GitHub
 Copilot in VS Code does not reach Claude Code. Each needs its own install.
@@ -147,7 +153,7 @@ For *Local* sessions:
    `https://github.com/leanscope/leanscope-agent-kit` (or add `"chat.plugins.marketplaces": ["leanscope/leanscope-agent-kit"]`
    to your settings). VS Code also discovers the skills when this repository is cloned into
    `.agents/skills`.
-2. Ask your agent *"Use the quickstart skill of the leanscope-agent-kit plugin to set up LeanScope in this project."* It writes `.vscode/mcp.json` for you (or run
+2. Ask your agent *"Use the quickstart skill of the leanscope-agent-kit plugin to set up LeanScope in this project for repository <id>."* It writes `.vscode/mcp.json` for you (or run
    `npx -y github:leanscope/leanscope-agent-kit --clients vscode` yourself). A plugin can't ask for secrets
    (the Agent Plugins format has no inputs), which is why the servers live in your project. Then
    Command Palette → **MCP: List Servers**, start the `leanscope-*` servers: VS Code asks for your
@@ -220,11 +226,11 @@ each with its own token, stay apart. When you know the repository's path name an
 write that server without the window, and store its token yourself:
 
 ```sh
-npx -y github:leanscope/leanscope-agent-kit --clients <client> --repository-path-name huk-erfassung --repository 2514
+npx -y github:leanscope/leanscope-agent-kit --clients <client> --repository-path-name acme-intake --repository 4321
 ```
 
-This writes one server, `leanscope-huk-erfassung-2514`, bound to repository 2514, with the admin,
-graphql and agents tools together. Its token goes into `LEANSCOPE_MCP_TOKEN_2514` (on Windows a user
+This writes one server, `leanscope-acme-intake-4321`, bound to repository 4321, with the admin,
+graphql and agents tools together. Its token goes into `LEANSCOPE_MCP_TOKEN_4321` (on Windows a user
 environment variable; VS Code *Local* sessions ask for it in a masked dialog instead). The names:
 server `leanscope-<repositoryPathName>-<id>`, at most 64 characters, token
 `LEANSCOPE_MCP_TOKEN_<id>`, as LeanScope classic's MCP installation instructions use them. An entry copied from there is the same server.
@@ -240,6 +246,8 @@ Then, for example:
 - *"Run the interview choreo and let me answer the questions."*
 - *"Add a step that asks for the participant's role, and remember the answer for next time."*
 - *"When the guide is uploaded, call my endpoint to summarise it."*
+- *"Review the onboarding choreo: what would you change?"*
+- *"Give the onboarding choreo a darker theme and slower speech."*
 
 ## How it fits together
 

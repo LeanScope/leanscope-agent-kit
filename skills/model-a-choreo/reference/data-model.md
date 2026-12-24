@@ -1,6 +1,38 @@
 # Data model
 
-All names are fields of the LeanScope UXM GraphQL API. Inspect them with `search_schema` before use.
+All names are fields of the LeanScope UXM GraphQL API. Inspect them with `search_schema` before use
+(call `get_server_instructions` once first: it returns the full guide of the graphql tools). A hit
+marked deprecated names its `replacement`: follow it rather than concluding the field is missing.
+Guids and parameters verified 2026-12-24 against agent server 0.216.
+
+## Reading
+
+- **List a choreo's steps** with `scenarioSteps(where: { scenarioRef: { eq: <scenario> } })`;
+  `Scenario.scenarioStep_` can read empty.
+- **List choreos**: `scenarios(where: { type: { eq: Choreo } }) { _guid title }` — `Choreo` is an enum value,
+  unquoted; a scenario's name is its `title`. Recorded sessions are scenarios too:
+  `type: Session` (agent server ≥ 0.179, customId `session_<token>`) and, older, `Conversation`.
+- **`where` has no OR**; an unknown key fails the whole query. Use `in` with exact stored values, or
+  one query per pattern. A resolved field (`…_`) takes a nested `where`, e.g.
+  `image_: { fullSizePublicUrl: { exists: true } }`, never a filter on `imageRef`.
+- **`guidFilter`** filters every top-level list of `uxmData`. A nested `image_` returns inline
+  base64: select its URLs. Read files with `files_ { _guid name mimeType type summary }`, never
+  `base64DataUrl` in a list. Uploaded files hang under their resource via `fileRefs`; a URL on a
+  facet edge points at a file, it is not where the file lives.
+- **Effective values**: `parameters_ { key value }` on a relationship gives what the engine uses —
+  the resource's own value, inherited along `IS`, overridden on the edge. A declared parameter
+  without override holds the type's description, not a value; an override that matches no declared
+  parameter is a leftover.
+- **Who points here**: `ownerRelationships_ { predicate owner_ { __typename … } }` on a resource.
+  Read it before writing that resource's `parameters` (write rule 3).
+- **Match facets by their `key`** (the override on the edge, else the facet's own), not by their
+  label (`line`). A field's name is not its content: sample one non-empty value
+  (`where: { f: { neq: "" } }`) before saying what a field holds. An empty array in a read says
+  something about the query, not necessarily the data.
+- **Cost and limits**: depth 8, 200 fields, 30 aliases, 1 MB, 15 s per query. Nesting
+  `resourceRelationships_` under every item of a list is about 8× slower than one root
+  `resourceRelationships(where: { ownerRef: { in: … } })` list. Split a large read, but each request
+  costs about 0.4–1 s.
 
 ## Platform types — stable guids
 
@@ -31,6 +63,13 @@ If a type you need is missing, stop and tell the user: their repository needs it
 | 🎙 Realtime Model | `87551594-f7f5-4e55-8ded-fc4a0deedacb` | live voice calls |
 | 📣 Speech Synthesis Model | `a2309ac1-0e06-493f-bb52-8d9c37b19407` | voices |
 | ✍️ Speech Recognition Model | `2d27d940-8a15-48fb-bbe0-47ff0a51bd45` | dictation |
+| 🔌 MCP Server | `8c4210d9-1cc3-43db-bdc8-b795ebc549c9` | tools of an MCP server a session may call |
+| 🎯 Decision Model | `bb75192c-37fe-4811-b40b-c3ebb04f43b0` | matches a free-text reply to an option |
+| Agenda | `7e68b6b0-768e-4dc7-9387-61e27f27fb87` | an interview's agenda of talking points |
+| Talking Point | `f6f8546b-4d7d-4249-8221-d40f583bc692` | one point on an agenda |
+
+A **sub-type** points at its parent type with `IS` (`💬 Language Model --IS--> 🤖 AI Model`). Ask
+whether an edge's target is a type (`IS`) or an instance (`REFERENCES`) before naming it.
 
 Prefer **attaching existing resources** (a language model, a Config, a theme the repository already
 has) over creating new ones.
@@ -44,7 +83,8 @@ has) over creating new ones.
 | `type` | `Choreo` |
 | `primaryActorRef` | the lead persona's `_guid` — speaks every step |
 
-Attachments hang off the scenario as relationships with `ownerRef` = the scenario.
+Attachments hang off the scenario as relationships with `ownerRef` = the scenario and
+`predicate: REFERENCES`.
 
 ## ScenarioStep
 
@@ -80,8 +120,9 @@ An **epic** (a need another choreo refines) gets no extra field here: the other 
 at it with a section step (`isSection: true`, `epicUserBookletRefs` = [the need]), see *Hubs* below.
 Leave `solvedScenarioRef` empty; the agent server ignores a forward link to another choreo.
 
-A **human need always gets an input facet** attached (`ownerRef` = the need, no predicate). For free
-text that is a Message facet — see below.
+A **human need always gets an input facet** attached (`ownerRef` = the need,
+`predicate: REFERENCES`). For free text that is a Message facet — see below. Workers and functions
+around the need hang off the need too.
 
 ## Facets — questions and outputs
 
@@ -112,10 +153,14 @@ is `message` (set in its `IS` binding's `parameterOverrides`, or in older reposi
 | `minLength` / `maxLength` | `b9f0537d-fc70-4180-9c38-7a8046635789` / `793bb075-66b8-47c5-adc3-2569398c0688` | |
 | `minimum` / `maximum` | `e1f7a3c0-0008-4b10-9c21-fa5e0d7b1008` / `e1f7a3c0-0009-4b10-9c21-fa5e0d7b1009` | |
 | `pattern` | `e1f7a3c0-0006-4b10-9c21-fa5e0d7b1006` | regular expression |
+| `examples` | `e1f7a3c0-0013-4b10-9c21-fa5e0d7b1013` | sample answers offered as suggestions: a JSON array; apps show a task's examples as example questions |
 
-**Attach** a facet with a relationship `ownerRef` = the step (or a UserStory for a per-need form, or
-the scenario for questions asked before the first step), `resourceRef` = the facet, no predicate.
-Overrides on that attaching edge vary the facet for this use only (e.g. a different `key`).
+**Attach** a facet with a relationship `ownerRef` = the need (UserStory) that asks it,
+`resourceRef` = the facet, `predicate: REFERENCES`. Only a step without a need owns its form itself
+(`ownerRef` = the step); the scenario owns questions asked before the first step. Overrides on that
+attaching edge vary the facet for this use only (e.g. a different `key`). Bind one facet to one
+owner once: a second binding of the same facet to the same owner is silently dropped — use two facet
+resources.
 
 **Options from data** (labels, portraits, the rows of another list) come from a ❓Query:
 `facet --REFERENCES--> query`. See *Published queries*.
@@ -130,8 +175,20 @@ Inventory --REFERENCES--> Facet          one per question to remember (a "declar
 
 Only declared questions are kept across sessions. Mode: override `slotFillingMode`
 (`aaf05ea1-f768-46d8-b54e-9a466ededc0b`) on the Inventory's `IS` binding — `overwrite` (default: keep
-the latest, pre-fill) or `collect` (keep every session's answer, never pre-fill). Stored answers are
-written by sessions; do not hand-write them unless the user wants a pre-filled value.
+the latest) or `collect` (keep every session's answer, never pre-fill). Stored answers are written by
+sessions; do not hand-write them unless the user wants a pre-filled value.
+
+**What a kept answer does next time** is set per slot, on the slot edge `Inventory --REFERENCES--> facet`:
+
+| Slot edge | Answer kept | Nothing kept |
+| --- | --- | --- |
+| no `default` override | submitted without asking | asked, empty |
+| `default` (`3fe976a9-c61b-4f8e-9848-25e64ec07698`) = `{{keptInput}}` | asked, pre-filled with the kept answer | asked, empty |
+
+An override on an edge addresses a parameter of the edge's **target** (here the facet's `default`).
+The kept answer is shared by everyone who runs the choreo: it is the last kept answer, not the user's
+own. Before re-pointing a choreo at another Inventory, check the workers for guids they derive from
+the Inventory's guid: those move too.
 
 ## Published queries
 
@@ -155,10 +212,13 @@ choreo   --REFERENCES--> query       (or a bundle that HAS several queries)   ma
   is how an app finds the query among the session's linked resources. Without a `key` or a
   `customId` it is listed with an empty key, and an app cannot find it.
 - **`targetRepository`** (`dda81c2e-c46a-49fe-a1fe-2f5a1b27572b`): `choreo` (default) reads the
-  choreo's repository; `session` reads the repository the session is recorded in.
+  choreo's repository; `session` reads the repository the session is recorded in. In an app with
+  `sessionScope = account` that is each user's own account repository, not the app's: data the app
+  itself holds needs `choreo`.
 - **Read shape for speed:** relationships of many owners as one root list
   (`resourceRelationships(where: { ownerRef: { in: $owners } })`), never nested under each step;
-  their targets once by `_guid: { in: $guids }`. Split a large read into several small queries.
+  their targets once by `_guid: { in: $guids }`. Split a large read into several small queries
+  (each request costs about 0.4–1 s).
 - **A bundle**: one resource that `HAS` several queries, attached once. Only members that are
   Queries become readable, and nothing below them.
 - **A picker from a query**: the input facet `REFERENCES` the query. The row's child facets fill the
@@ -221,7 +281,8 @@ address; the server starts or resumes a session of its entry choreo. Values are 
   it is the Config of every choreo without one of its own. **Leave a hub app's choreos without a
   Config** too; attach one to a choreo only to differ from the app.
 - **The page** is the `--uiBaseUrl` (`007cf18d-0ddd-42dc-8f6a-b9fbef5c9457`) of the app's theme, as
-  an override on the app's theme edge, used verbatim. A running choreo whose own theme states a
+  an override on the app's theme edge, used verbatim (full address, trailing slash; never
+  `localhost` in a shared repository — `style-a-choreo`). A running choreo whose own theme states a
   `uiBaseUrl` opens there instead. The server adds the address:
   `<uiBaseUrl>?repo=<id>&app=<app ref>&choreo=<running choreo ref>&sessionToken=…`. Without a
   `uiBaseUrl` the app opens in the agent server's own UI. Never put `theme=` on a URL: a
@@ -230,23 +291,16 @@ address; the server starts or resumes a session of its entry choreo. Values are 
   optionally straight into a task the entry offers as an epic. The kit authors apps; it does not
   launch them (`run-a-choreo` runs the entry choreo directly).
 
-## Config
+## Config and Theme
 
-Attach an existing Config (or create `config --IS--> 8bf480b7-…`) to the scenario — or to one step to
-change only that step, or to the app resource for every choreo of an app (see above) — and override,
-as strings `"true"` / `"false"`:
-
-| Parameter | Guid | Default |
-| --- | --- | --- |
-| `autoStart` | `0927c644-bdf7-4c79-b7ae-1a362fdbc100` | decided by whoever starts the session |
-| `autoTransition` | `9b982c82-8edc-44c1-a6f2-0dc4b8c4262f` | `true`; `false` waits for Continue at every step |
-| `sendInnerState` | `0a12d823-908c-461e-b7ab-90d9ff2e0031` | `true` |
-| `keepSession` | `2788f44a-70df-4414-afc8-b10514e1f2ce` | `false` |
+Moved to skill `style-a-choreo`, `reference/theme-and-config.md`: which one to use (Config = the
+flow, Theme = the look), their guids and parameters, deriving a theme from the Default Theme, a
+theme per step, and `uiBaseUrl`.
 
 ## Models, voice, theme
 
-Attach existing resources to the scenario (no predicate): a 💬 Language Model (the first one is used),
-a 🎨 Theme (overrides on the edge change single theme variables), a 🎙 Realtime Model on a step for a
+Attach existing resources to the scenario (`predicate: REFERENCES`): a 💬 Language Model (the first one is used),
+a 🎨 Theme (see `style-a-choreo`), a 🎙 Realtime Model on a step for a
 live call (override `maxCallMinutes` `3c20a820-c7ee-4a8e-a39a-005e0dfbaca6`, default 30). A persona's
 voice: relationship `persona → speech synthesis model` (or a voice resource).
 
@@ -290,5 +344,6 @@ voice calls (🎙 Realtime Model) are OpenAI only for now.
 | `requiresChoreoCopy` | `eed8c7a6-1136-40c0-bd81-35b42734e43f` | `"true"` if the worker inserts steps |
 
 The worker resource's own `parameters` (each with a stable `_guid`) declare its arguments: `key` =
-argument name, `value` = a description. Attach it to a step or a UserStory; the arguments are
-overrides on that attaching edge, addressed by those parameter guids. See skill `write-a-worker`.
+argument name, `value` = a description. Attach it (`predicate: REFERENCES`) to the need whose answer
+should fire it — or, on a step without a need, to the step; the arguments are overrides on that
+attaching edge, addressed by those parameter guids. See skill `write-a-worker`.

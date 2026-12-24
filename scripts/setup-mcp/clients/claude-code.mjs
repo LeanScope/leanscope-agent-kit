@@ -33,5 +33,5 @@ export default {
 
   envSecrets: () => [],
   after: () =>
-    `Claude Code offers to install the plugin when you next start a session in this project. If it doesn't ask for the token, run /plugin configure ${PLUGIN}@${MARKETPLACE}.`,
+    `Claude Code offers to install the plugin when you next start a session in this project. If it doesn't ask for the token, run /plugin configure ${PLUGIN}@${MARKETPLACE} (in the VS Code extension, send /plugin on its own → Installed → ${PLUGIN} → Configure).`,
 };

@@ -465,14 +465,14 @@ test('--check: token only in the profile → probes that token, and blames the s
   let received;
   const stub = await adminStub((token, method) => {
     received = token;
-    return permissions([2067])(token, method);
+    return permissions([12345])(token, method);
   });
   try {
     const home = mkdtempSync(join(tmpdir(), 'setup-mcp-home-'));
     writeFileSync(join(home, '.zshrc'), `export LEANSCOPE_PERSONAL_TEAM_REPOS_ACCESS_TOKEN="${FAKE_TOKEN}"\n`);
     const { out } = await runCheck(['--clients', 'copilot-cli', '--probe-url', stub.url], { home });
     assert.equal(received, FAKE_TOKEN); // read from the profile by an interactive shell
-    assert.match(out, /with the token in .*\.zshrc: ok, the token reaches repository 2067/);
+    assert.match(out, /with the token in .*\.zshrc: ok, the token reaches repository 12345/);
     assert.match(out, /was started without it/);
     assert.match(out, /Reload Window or reopening it from the Dock is not enough/);
     assert.doesNotMatch(out, /spelling/);
@@ -484,7 +484,7 @@ test('--check: token only in the profile → probes that token, and blames the s
 
 test('--check probes leanscope-admin: a rejected token is named, a good one shows its repository', async () => {
   const rejecting = await adminStub(() => ({ status: 401 }));
-  const accepting = await adminStub(permissions([2067]));
+  const accepting = await adminStub(permissions([12345]));
   try {
     const env = { LEANSCOPE_PERSONAL_TEAM_REPOS_ACCESS_TOKEN: FAKE_TOKEN };
     const dir = mkdtempSync(join(tmpdir(), 'setup-mcp-'));
@@ -502,7 +502,7 @@ test('--check probes leanscope-admin: a rejected token is named, a good one show
 
     const good = await runCheck(['--clients', 'copilot-cli', '--probe-url', accepting.url], { dir, home, env });
     assert.match(good.out, /registers leanscope-admin, leanscope-graphql, leanscope-agents/);
-    assert.match(good.out, /ok, the token reaches repository 2067/);
+    assert.match(good.out, /ok, the token reaches repository 12345/);
     assert.ok(!good.out.includes(FAKE_TOKEN), 'the token was printed');
   } finally {
     rejecting.close();
@@ -806,31 +806,31 @@ function copilotSetup(home, args, env = {}) {
   });
 }
 
-/** What LeanScope classic hands out for repository 2449 (VS Code format). */
-const CLASSIC = 'leanscope-mindline-energy-segmentierung-energiekunden-2449';
+/** What LeanScope classic hands out for repository 1234 (VS Code format). */
+const CLASSIC = 'leanscope-acme-research-customer-study-nationwide-group-1234';
 const classicConfig = (host = 'https://api.leanscope.ai') => ({
   servers: {
     [CLASSIC]: {
       type: 'http',
-      url: `${host}/mcp/2449`,
-      headers: { Authorization: 'Bearer ${env:LEANSCOPE_MCP_TOKEN_2449}' },
+      url: `${host}/mcp/1234`,
+      headers: { Authorization: 'Bearer ${env:LEANSCOPE_MCP_TOKEN_1234}' },
     },
   },
 });
 
 test('repository server names: leanscope-<repositoryPathName>-<id>, cut to 64 characters, a classic name works as --repository-path-name', async () => {
   const { repositoryServerName, repositoryTokenEnv, repositoryOfServer } = await import('./setup-mcp/catalog.mjs');
-  assert.equal(repositoryServerName({ repositoryPathName: 'huk-erfassung', repositoryId: 2514 }), 'leanscope-huk-erfassung-2514');
-  assert.equal(repositoryTokenEnv(2449), 'LEANSCOPE_MCP_TOKEN_2449');
-  // The full name copied from classic gives the same server, not leanscope-leanscope-…-2449-2449.
-  assert.equal(repositoryServerName({ repositoryPathName: CLASSIC, repositoryId: 2449 }), CLASSIC);
+  assert.equal(repositoryServerName({ repositoryPathName: 'acme-intake', repositoryId: 4321 }), 'leanscope-acme-intake-4321');
+  assert.equal(repositoryTokenEnv(1234), 'LEANSCOPE_MCP_TOKEN_1234');
+  // The full name copied from classic gives the same server, not leanscope-leanscope-…-1234-1234.
+  assert.equal(repositoryServerName({ repositoryPathName: CLASSIC, repositoryId: 1234 }), CLASSIC);
   // Too long: the name part is cut (and no trailing hyphen is left), the id stays.
   const long = repositoryServerName({ repositoryPathName: 'a-very-long-project-name-that-goes-on-and-on-and-on-and-on-forever', repositoryId: 123456 });
   assert.ok(long.length <= 64, `${long} has ${long.length} characters`);
   assert.match(long, /^leanscope-a-very-long-.*[a-z0-9]-123456$/);
   assert.equal(repositoryServerName({ repositoryPathName: 'x'.repeat(80), repositoryId: 7 }).length, 64);
   // Which names are repository servers, and for which repository.
-  assert.equal(repositoryOfServer(CLASSIC), 2449);
+  assert.equal(repositoryOfServer(CLASSIC), 1234);
   assert.equal(repositoryOfServer('leanscope-admin'), undefined);
   assert.equal(repositoryOfServer('leanscope-agents'), undefined);
   assert.equal(repositoryOfServer('other-server-12'), undefined);
@@ -843,24 +843,24 @@ test('--repository-path-name: two repositories get their own server and token va
     join(home, '.copilot', 'mcp-config.json'),
     JSON.stringify({ mcpServers: { 'open-knowledge': { command: 'ok' } } }),
   );
-  const a = copilotSetup(home, ['--repository-path-name', 'huk-erfassung', '--repository', '2514']);
+  const a = copilotSetup(home, ['--repository-path-name', 'acme-intake', '--repository', '4321']);
   assert.equal(a.status, 0, a.stderr);
   copilotSetup(home, ['--repository-path-name', 'other-project', '--repository', '7']);
   const { mcpServers } = json(home, '.copilot', 'mcp-config.json');
   assert.deepEqual(mcpServers['open-knowledge'], { command: 'ok' });
-  const huk = mcpServers['leanscope-huk-erfassung-2514'];
-  assert.equal(huk.url, `${HOST}/mcp/2514`);
-  assert.equal(huk.headers.Authorization, 'Bearer ${LEANSCOPE_MCP_TOKEN_2514}');
-  assert.equal(huk.headers['X-LeanScope-Key-OpenAI'], '${LEANSCOPE_OPENAI_API_KEY:-}'); // keys are shared
+  const intake = mcpServers['leanscope-acme-intake-4321'];
+  assert.equal(intake.url, `${HOST}/mcp/4321`);
+  assert.equal(intake.headers.Authorization, 'Bearer ${LEANSCOPE_MCP_TOKEN_4321}');
+  assert.equal(intake.headers['X-LeanScope-Key-OpenAI'], '${LEANSCOPE_OPENAI_API_KEY:-}'); // keys are shared
   const other = mcpServers['leanscope-other-project-7'];
   assert.equal(other.url, `${HOST}/mcp/7`);
   assert.equal(other.headers.Authorization, 'Bearer ${LEANSCOPE_MCP_TOKEN_7}');
   assert.equal(mcpServers['leanscope-admin'], undefined); // one server per project, not three
   // The note for the project's AGENTS.md names the server, the repository and the variable.
   assert.match(a.stdout, /## LeanScope/);
-  assert.match(a.stdout, /`leanscope-huk-erfassung-2514` \(repository 2514\)/);
-  assert.match(a.stdout, /`LEANSCOPE_MCP_TOKEN_2514`/);
-  assert.match(a.stdout, /lacks 2514, stop and report a repository\/token mismatch/);
+  assert.match(a.stdout, /`leanscope-acme-intake-4321` \(repository 4321\)/);
+  assert.match(a.stdout, /`LEANSCOPE_MCP_TOKEN_4321`/);
+  assert.match(a.stdout, /lacks 4321, stop and report a repository\/token mismatch/);
   // No inspect warning about the derived variable.
   assert.doesNotMatch(a.stderr, /doesn't define/);
 });
@@ -870,32 +870,32 @@ test('--repository-path-name replaces an entry for the same repository copied fr
   mkdirSync(join(home, '.copilot'));
   const classic = { mcpServers: { ...classicConfig().servers, 'leanscope-other-7': { url: 'x' } } };
   writeFileSync(join(home, '.copilot', 'mcp-config.json'), JSON.stringify(classic));
-  const r = copilotSetup(home, ['--repository-path-name', 'segmentierung', '--repository', '2449']);
+  const r = copilotSetup(home, ['--repository-path-name', 'study', '--repository', '1234']);
   assert.equal(r.status, 0, r.stderr);
   const { mcpServers } = json(home, '.copilot', 'mcp-config.json');
-  assert.deepEqual(Object.keys(mcpServers).sort(), ['leanscope-other-7', 'leanscope-segmentierung-2449']);
-  assert.equal(mcpServers['leanscope-segmentierung-2449'].headers.Authorization, 'Bearer ${LEANSCOPE_MCP_TOKEN_2449}');
+  assert.deepEqual(Object.keys(mcpServers).sort(), ['leanscope-other-7', 'leanscope-study-1234']);
+  assert.equal(mcpServers['leanscope-study-1234'].headers.Authorization, 'Bearer ${LEANSCOPE_MCP_TOKEN_1234}');
 });
 
 test('--repository-path-name in VS Code: its own masked input; the other set’s inputs survive', () => {
   const dir = mkdtempSync(join(tmpdir(), 'setup-mcp-'));
   run(['--clients', 'vscode'], { dir });
-  run(['--clients', 'vscode', '--repository-path-name', 'huk-erfassung', '--repository', '2514'], { dir });
+  run(['--clients', 'vscode', '--repository-path-name', 'acme-intake', '--repository', '4321'], { dir });
   const config = json(dir, '.vscode', 'mcp.json');
   assert.equal(
-    config.servers['leanscope-huk-erfassung-2514'].headers.Authorization,
-    'Bearer ${input:leanscope-token-2514}',
+    config.servers['leanscope-acme-intake-4321'].headers.Authorization,
+    'Bearer ${input:leanscope-token-4321}',
   );
   const ids = config.inputs.map((i) => i.id).sort();
-  assert.deepEqual(ids, ['leanscope-openai', 'leanscope-token', 'leanscope-token-2514']);
+  assert.deepEqual(ids, ['leanscope-openai', 'leanscope-token', 'leanscope-token-4321']);
   assert.ok(config.inputs.every((i) => i.password === true));
   // Rewriting the default set keeps the project's token input.
   run(['--clients', 'vscode'], { dir });
-  assert.ok(json(dir, '.vscode', 'mcp.json').inputs.some((i) => i.id === 'leanscope-token-2514'));
+  assert.ok(json(dir, '.vscode', 'mcp.json').inputs.some((i) => i.id === 'leanscope-token-4321'));
   // With --secrets env, the entry is exactly what LeanScope classic hands out (but for the host).
-  run(['--clients', 'vscode', '--secrets', 'env', '--keys', '', '--repository-path-name', CLASSIC, '--repository', '2449'], { dir });
+  run(['--clients', 'vscode', '--secrets', 'env', '--keys', '', '--repository-path-name', CLASSIC, '--repository', '1234'], { dir });
   const entry = json(dir, '.vscode', 'mcp.json').servers[CLASSIC];
-  assert.equal(entry.url, `${HOST}/mcp/2449`);
+  assert.equal(entry.url, `${HOST}/mcp/1234`);
   assert.equal(entry.headers.Authorization, classicConfig().servers[CLASSIC].headers.Authorization);
 });
 
@@ -963,11 +963,11 @@ test('--check --repository-path-name: a token for another repository is a mismat
   try {
     const home = mkdtempSync(join(tmpdir(), 'setup-mcp-home-'));
     const env = { LEANSCOPE_MCP_TOKEN_2: FAKE_TOKEN };
-    copilotSetup(home, ['--repository-path-name', 'huk', '--repository', '2'], env);
-    const args = ['--clients', 'copilot-cli', '--repository-path-name', 'huk', '--repository', '2', '--probe-url', stub.url];
+    copilotSetup(home, ['--repository-path-name', 'acme', '--repository', '2'], env);
+    const args = ['--clients', 'copilot-cli', '--repository-path-name', 'acme', '--repository', '2', '--probe-url', stub.url];
     const { out, status } = await runCheck(args, { home, env });
     assert.equal(status, 1);
-    assert.match(out, /registers leanscope-huk-2/);
+    assert.match(out, /registers leanscope-acme-2/);
     assert.match(out, /token for a different repository\. It reaches 1, but this server is bound to repository 2/);
     assert.match(out, /LEANSCOPE_MCP_TOKEN_2/);
     assert.doesNotMatch(out, /run the setup/);
@@ -976,8 +976,8 @@ test('--check --repository-path-name: a token for another repository is a mismat
     // The right token: ok.
     const good = await adminStub(permissions([2]));
     try {
-      const ok = await runCheck(['--clients', 'copilot-cli', '--repository-path-name', 'huk', '--repository', '2', '--probe-url', good.url], { home, env });
-      assert.match(ok.out, /leanscope-huk-2 with that token: ok, the token reaches repository 2/);
+      const ok = await runCheck(['--clients', 'copilot-cli', '--repository-path-name', 'acme', '--repository', '2', '--probe-url', good.url], { home, env });
+      assert.match(ok.out, /leanscope-acme-2 with that token: ok, the token reaches repository 2/);
     } finally {
       good.close();
     }
@@ -987,19 +987,19 @@ test('--check --repository-path-name: a token for another repository is a mismat
 });
 
 test('--check --repository finds an entry copied from LeanScope classic, at its host', async () => {
-  const stub = await adminStub(permissions([2449]));
+  const stub = await adminStub(permissions([1234]));
   try {
     const home = mkdtempSync(join(tmpdir(), 'setup-mcp-home-'));
     mkdirSync(join(home, '.copilot'));
     const { servers } = classicConfig();
-    const copilot = { mcpServers: { [CLASSIC]: { ...servers[CLASSIC], headers: { Authorization: 'Bearer ${LEANSCOPE_MCP_TOKEN_2449}' } } } };
+    const copilot = { mcpServers: { [CLASSIC]: { ...servers[CLASSIC], headers: { Authorization: 'Bearer ${LEANSCOPE_MCP_TOKEN_1234}' } } } };
     writeFileSync(join(home, '.copilot', 'mcp-config.json'), JSON.stringify(copilot));
-    const env = { LEANSCOPE_MCP_TOKEN_2449: FAKE_TOKEN };
-    const { out, status } = await runCheck(['--clients', 'copilot-cli', '--repository', '2449', '--probe-url', stub.url], { home, env });
+    const env = { LEANSCOPE_MCP_TOKEN_1234: FAKE_TOKEN };
+    const { out, status } = await runCheck(['--clients', 'copilot-cli', '--repository', '1234', '--probe-url', stub.url], { home, env });
     assert.equal(status, 0, out);
     assert.match(out, new RegExp(`registers ${CLASSIC}\\.`)); // api.leanscope.ai is not a stale host
-    assert.match(out, /LEANSCOPE_MCP_TOKEN_2449: set/);
-    assert.match(out, /ok, the token reaches repository 2449/);
+    assert.match(out, /LEANSCOPE_MCP_TOKEN_1234: set/);
+    assert.match(out, /ok, the token reaches repository 1234/);
 
     // No server for that repository yet: the setup command, with the variable it will use.
     const none = await runCheck(['--clients', 'copilot-cli', '--repository', '5', '--probe-url', stub.url], { home, env: {} });
@@ -1016,7 +1016,7 @@ test('--check: a repository server\'s rejected token is replaced with --connect,
   const { CLIENTS } = await import('./setup-mcp/clients/index.mjs');
   const home = mkdtempSync(join(tmpdir(), 'setup-mcp-home-'));
   const context = { project: mkdtempSync(join(tmpdir(), 'setup-mcp-')), home, kit };
-  copilotSetup(home, ['--repository-path-name', 'huk', '--repository', '5'], {});
+  copilotSetup(home, ['--repository-path-name', 'acme', '--repository', '5'], {});
   writeFileSync(join(home, '.zshrc'), 'export LEANSCOPE_MCP_TOKEN_5="$(security find-generic-password -s LEANSCOPE_MCP_TOKEN_5 -w 2>/dev/null)"\n');
   const saved = process.env.COPILOT_HOME;
   process.env.COPILOT_HOME = join(home, '.copilot');
@@ -1047,7 +1047,7 @@ test('--check: a repository server\'s rejected token is replaced with --connect,
     assert.doesNotMatch(stale.text, /--connect|fresh/);
     assert.ok(!stale.text.includes(FAKE_TOKEN), 'the value was printed');
     // VS Code Local sessions keep the token themselves: --connect would not replace it.
-    const local = await check(context, CLIENTS.vscode, { repositoryPathName: 'huk', repositoryId: 5, secrets: 'prompt' }, { env: {}, fetch });
+    const local = await check(context, CLIENTS.vscode, { repositoryPathName: 'acme', repositoryId: 5, secrets: 'prompt' }, { env: {}, fetch });
     assert.match(local.lines.join('\n'), /hover the .*\$\{input:leanscope-token-5\}/);
   } finally {
     if (saved === undefined) delete process.env.COPILOT_HOME;
@@ -1071,7 +1071,7 @@ test('--check on Windows: user environment instead of profiles, a masked PowerSh
   const saved = process.env.COPILOT_HOME;
   delete process.env.COPILOT_HOME;
   const fetch = async () => new Response(JSON.stringify({ jsonrpc: '2.0', id: 1, result: {} }));
-  const huk = { repositoryPathName: 'huk', repositoryId: 5 };
+  const target = { repositoryPathName: 'acme', repositoryId: 5 };
   try {
     // Nowhere (generic setup): the PowerShell line; no profile, no ⌘Q.
     const none = await check(context, CLIENTS['copilot-cli'], {}, {
@@ -1092,7 +1092,7 @@ test('--check on Windows: user environment instead of profiles, a masked PowerSh
       const result = permissions([5])(undefined, method).result;
       return new Response(JSON.stringify({ jsonrpc: '2.0', id, result }), { headers: { 'Content-Type': 'application/json' } });
     };
-    const later = await check(context, CLIENTS['copilot-cli'], huk, {
+    const later = await check(context, CLIENTS['copilot-cli'], target, {
       env: {}, platform: 'win32', userEnv: (n) => (n === 'LEANSCOPE_MCP_TOKEN_5' ? FAKE_TOKEN : ''), fetch: probeFetch,
     });
     const laterText = later.lines.join('\n');
@@ -1160,8 +1160,8 @@ const withPathName = (repositoryIds, repositoryPathName) => (token, method) =>
 
 test('slugify: a repositoryPathName, umlauts spelled out, anything else one hyphen', async () => {
   const { slugify, repositoryServerName } = await import('./setup-mcp/catalog.mjs');
-  assert.equal(slugify('Mindline Energy / Segmentierung Energiekunden'), 'mindline-energy-segmentierung-energiekunden');
-  assert.equal(slugify('HUK / Erfassung (Schäden) – Größe'), 'huk-erfassung-schaeden-groesse');
+  assert.equal(slugify('Acme Research / Customer Study'), 'acme-research-customer-study');
+  assert.equal(slugify('Acme / Intake (Schäden) – Größe'), 'acme-intake-schaeden-groesse');
   assert.equal(slugify('Café', ''), 'cafe');
   assert.equal(slugify(undefined, '  '), '');
   const long = repositoryServerName({ repositoryPathName: slugify('A very long group name indeed / and an even longer repository name here'), repositoryId: 123456 });
@@ -1169,18 +1169,18 @@ test('slugify: a repositoryPathName, umlauts spelled out, anything else one hyph
 });
 
 test('--connect: one token → the server leanscope-<repositoryPathName>-<id>, token stored, note printed, no value anywhere', async (t) => {
-  const stub = await adminStub(withPathName([2449], 'Mindline Energy / Segmentierung'));
+  const stub = await adminStub(withPathName([1234], 'Acme Research / Customer'));
   t.after(stub.close);
   const { out, status, home, storeLog } = await runConnect(['--clients', 'copilot-cli', '--probe-url', stub.url]);
   assert.equal(status, 0, out);
-  assert.match(out, /repository 2449 \(Mindline Energy \/ Segmentierung\)/);
+  assert.match(out, /repository 1234 \(Acme Research \/ Customer\)/);
   const config = json(home, '.copilot', 'mcp-config.json');
-  const server = config.mcpServers['leanscope-mindline-energy-segmentierung-2449'];
-  assert.equal(server.url, `${HOST}/mcp/2449`);
-  assert.equal(server.headers.Authorization, 'Bearer ${LEANSCOPE_MCP_TOKEN_2449}');
-  assert.deepEqual(JSON.parse(read(storeLog)), { repositoryId: 2449, length: FAKE_TOKEN.length });
+  const server = config.mcpServers['leanscope-acme-research-customer-1234'];
+  assert.equal(server.url, `${HOST}/mcp/1234`);
+  assert.equal(server.headers.Authorization, 'Bearer ${LEANSCOPE_MCP_TOKEN_1234}');
+  assert.deepEqual(JSON.parse(read(storeLog)), { repositoryId: 1234, length: FAKE_TOKEN.length });
   assert.match(out, /## LeanScope/);
-  assert.match(out, /\(repository 2449, Mindline Energy \/ Segmentierung\)/);
+  assert.match(out, /\(repository 1234, Acme Research \/ Customer\)/);
   assert.match(out, /first LeanScope call of every session[^]*Token rejected[^]*`leanscope-quickstart`/);
   assert.match(out, /Next: /);
   assert.doesNotMatch(out, /isn't set in this shell/); // the variable is stored, not missing
@@ -1197,8 +1197,8 @@ test('--connect: no repositoryPathName → the project folder name; --repository
   assert.equal(folder.status, 0, folder.out);
   assert.ok(json(dir, '.cursor', 'mcp.json').mcpServers['leanscope-kunden-projekt-31']);
   assert.match(folder.out, /doesn't tell this repository's path name/);
-  const named = await runConnect(['--clients', 'cursor', '--repository-path-name', 'huk', '--probe-url', stub.url]);
-  assert.ok(json(named.dir, '.cursor', 'mcp.json').mcpServers['leanscope-huk-31']);
+  const named = await runConnect(['--clients', 'cursor', '--repository-path-name', 'acme', '--probe-url', stub.url]);
+  assert.ok(json(named.dir, '.cursor', 'mcp.json').mcpServers['leanscope-acme-31']);
 });
 
 test('--connect: rejected token, cancelled window, mismatch with the project note → nothing written or stored', async (t) => {
@@ -1345,19 +1345,19 @@ test('--connect asks again after a rejected or another repository\'s token, and 
 
 test('--name is the old name of --repository-path-name and still works; free text becomes a slug', () => {
   const home = mkdtempSync(join(tmpdir(), 'setup-mcp-home-'));
-  assert.equal(copilotSetup(home, ['--name', 'huk-erfassung', '--repository', '2514']).status, 0);
-  assert.equal(copilotSetup(home, ['--repository-path-name', 'Mindline Energy / Segmentierung', '--repository', '2449']).status, 0);
+  assert.equal(copilotSetup(home, ['--name', 'acme-intake', '--repository', '4321']).status, 0);
+  assert.equal(copilotSetup(home, ['--repository-path-name', 'Acme Research / Customer', '--repository', '1234']).status, 0);
   const servers = Object.keys(json(home, '.copilot', 'mcp-config.json').mcpServers);
-  assert.deepEqual(servers.sort(), ['leanscope-huk-erfassung-2514', 'leanscope-mindline-energy-segmentierung-2449']);
+  assert.deepEqual(servers.sort(), ['leanscope-acme-intake-4321', 'leanscope-acme-research-customer-1234']);
 });
 
 test('a long repositoryPathName is cut at a hyphen, never in a word', async () => {
   const { repositoryServerName, slugify } = await import('./setup-mcp/catalog.mjs');
   const name = repositoryServerName({
-    repositoryPathName: slugify('mindline energy / Segmentierung Energiekunden bundesweit - Gruppendiskussion'),
-    repositoryId: 2449,
+    repositoryPathName: slugify('acme research / customer study nationwide - group discussion'),
+    repositoryId: 1234,
   });
-  assert.equal(name, 'leanscope-mindline-energy-segmentierung-energiekunden-2449');
+  assert.equal(name, 'leanscope-acme-research-customer-study-nationwide-group-1234');
   // Exactly fitting stays whole; a hyphen right after the room is a clean cut too.
   assert.equal(repositoryServerName({ repositoryPathName: `${'a'.repeat(49)}-b`, repositoryId: 7 }), `leanscope-${'a'.repeat(49)}-b-7`);
   assert.equal(repositoryServerName({ repositoryPathName: `${'a'.repeat(52)}-bbb`, repositoryId: 7 }), `leanscope-${'a'.repeat(52)}-7`);
