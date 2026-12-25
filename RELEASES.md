@@ -1,5 +1,23 @@
 # Release notes
 
+## 0.12.0 — 2026-12-25
+
+Needs agent server 0.218.1 and MCP server 0.19.0.
+
+- **A missing platform type is no longer a dead end.** A new repository holds none. Until now the agent
+  stopped and you had to ask for them. Now it previews what is missing from LeanScope's public catalog,
+  shows you the result, and copies it into your repository once you agree. It never changes what is
+  already there, and never creates a type by hand.
+- **Default Theme and Default Config** come from the catalog too, when a repository has neither
+  (`style-a-choreo`).
+- **Voices and portraits by description.** Ask for "a calm woman in her fifties"; the agent looks for the
+  closest entry in the catalog, checks that it fits and shows you the choice.
+- **New MCP server `leanscope-catalog`** in the setup with one token for all repositories. **What you have to
+  do:** Claude Code: update the plugin. Other clients: run the setup again with `--clients <client>`. A
+  project with its own repository server (`--connect`) needs nothing, that server already has the tools.
+- **Your access token** must read and write all resources, relationships and resource types to copy from
+  the catalog, for the preview too. If it doesn't, the agent tells you what is missing.
+
 ## 0.11.0 — 2026-12-24
 
 Checked against agent server 0.216 and MCP server 0.17. Choreos written with an older kit keep

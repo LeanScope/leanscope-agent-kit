@@ -81,6 +81,9 @@ test('the content rules catch what they are meant to catch', () => {
   assert.deepEqual(ids('skills/x.md', 'Attach it with no predicate.'), ['predicate-less-attachment']);
   assert.deepEqual(ids('skills/x.md', 'Filter out type Conversation.'), ['recorded-session-types']);
   assert.deepEqual(ids('README.md', 'Recorded sessions: type Conversation.'), []);
+  assert.deepEqual(ids('skills/x.md', 'If a type is missing, stop and tell the user.'), ['missing-type-dead-end']);
+  assert.deepEqual(ids('skills/x.md', 'Tell the user: their repository needs it distributed.'), ['missing-type-dead-end']);
+  assert.deepEqual(ids('skills/x.md', 'If a type is missing, stop, call `catalog_preview_distribution` and ask.'), []);
   assert.deepEqual(ids('skills/x.md', '## Never\n\n- Link an epic with `solvedScenarioRef`.'), []);
   assert.deepEqual(ids('skills/model-a-choreo/reference/deprecated.md', '| Send `action: "UPDATE"` |'), []);
   assert.deepEqual(repositoryIdsIn('`leanscope-acme-research-1234` and LEANSCOPE_MCP_TOKEN_1234').length, 0);

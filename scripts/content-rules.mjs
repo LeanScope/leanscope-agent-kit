@@ -126,6 +126,14 @@ export const RULES = [
     useInstead: 'Recorded sessions are `type: Session` (server ≥ 0.179) and older `Conversation`: filter choreos by `type: Choreo`.',
     deprecatedRow: 'type `Conversation` only',
   },
+  {
+    id: 'missing-type-dead-end',
+    files: ALL,
+    forbidden: /needs? (it|them) distributed|\b(type|one)\b[^.]*\bis missing, stop\b/i,
+    allowedWhen: /catalog_preview_distribution/,
+    useInstead: 'A missing platform type comes from the catalog: preview, ask the user, distribute (data-model.md, *A type is missing*).',
+    deprecatedRow: 'Stop at a missing platform type',
+  },
 ];
 
 /** The list item, table row or paragraph a line belongs to. */

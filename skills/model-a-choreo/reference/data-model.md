@@ -45,7 +45,7 @@ query { uxmData(repositoryId: <id>, guidFilter: ["f20aa3bd-0b1a-4770-89f1-bd3b5b
   resources { _guid line parameters { _guid key value } } } }
 ```
 
-If a type you need is missing, stop and tell the user: their repository needs it distributed.
+A type is missing? It comes from the catalog: *A type is missing* below. Never create one by hand.
 
 | Kind | Type guid | Use |
 | --- | --- | --- |
@@ -73,6 +73,47 @@ whether an edge's target is a type (`IS`) or an instance (`REFERENCES`) before n
 
 Prefer **attaching existing resources** (a language model, a Config, a theme the repository already
 has) over creating new ones.
+
+### A type is missing
+
+A new repository holds no platform types. LeanScope's public catalog has them, and the catalog tools
+copy them into the user's repository with the same guids. They are on the server `leanscope-catalog`,
+or on the repository's own server; pass `repositoryId` to the last two unless the server is bound to
+a repository.
+
+| Tool | Use |
+| --- | --- |
+| `catalog_get_resources` | list the catalog; `type` (a type's guid) narrows it, e.g. to all voices |
+| `catalog_get_resource` | one resource with its parameters and relationships |
+| `catalog_match` | find a portrait or a voice by description (*Voices and portraits*) |
+| `catalog_preview_distribution` | what distributing `resourceGuids` would do; writes nothing |
+| `catalog_distribute` | does it |
+
+1. Preview **exactly the guids that are missing**. What they need comes along by itself.
+2. Show the user what would be created, name the repository, and **ask**. The user says no → write
+   nothing, and say what can't be modelled without it.
+3. After they agree, distribute the same guids.
+4. Read them back with `query_graphql`, then continue.
+
+| Preview says | Meaning |
+| --- | --- |
+| `create` | new, will be written |
+| `exists-identical` | already there, nothing to do |
+| `exists-differs` | already there with other content; left untouched |
+| `blocked` | new, but would not work in this repository; `reason` says why |
+
+Stop and tell the user when
+
+- something you need is `blocked`, or is `exists-differs` and lacks what the choreo needs. Distributing
+  never repairs either, unless `reason` says to try again later (the resource was deleted there a
+  short while ago). A difference the choreo doesn't touch is no reason to stop;
+- the outcome after writing is `incomplete` or `failed` (`created` is the good one). Distributing
+  again doesn't repair `incomplete`. An `error` may name copies to delete: pass it on;
+- the token is refused for its scope. It must read **and** write resources, relationships and
+  resource types, for the preview too. Pass on what the message names;
+- the catalog tools aren't there. Offer `leanscope-quickstart`, never a type made by hand.
+
+After a timeout or a failed call, **preview again first**: the write may have happened.
 
 ## Scenario
 
@@ -304,6 +345,20 @@ a 🎨 Theme (see `style-a-choreo`), a 🎙 Realtime Model on a step for a
 live call (override `maxCallMinutes` `3c20a820-c7ee-4a8e-a39a-005e0dfbaca6`, default 30). A persona's
 voice: relationship `persona → speech synthesis model` (or a voice resource).
 
+### Voices and portraits
+
+Use what the repository has first. Otherwise `catalog_match` finds one in the catalog: `type` = 🗣️
+Voice `84659069-0850-4367-a981-5565556a85f7` or Portrait `4d178826-713a-42c5-8f22-214eb2459434`,
+`query` = the person in a few words ("calm woman in her fifties"). It **always returns the closest
+entry, even a poor one**: check that its name, description and tags fit, and show the user the
+choice.
+
+- **Voice**: distribute the entry's `guid` (*A type is missing*: preview, ask, distribute). Its type
+  and speech model come along. Then attach it: `persona --REFERENCES--> voice`, without overrides, as the
+  voice id sits on the voice itself. Speaking needs the key of the model's vendor.
+- **Portrait**: nothing to distribute. Write the entry's `url` as the persona's `imageRef`; sessions
+  show it as it is.
+
 ### Gemini (Google) models
 
 A model's vendor and model id sit on its `IS` edge to its type, as parameter overrides: vendor
@@ -326,7 +381,7 @@ model, `resourceRef` = its type's guid (table above), `predicate: "IS"`, `parame
 vendor = `Google` and key = the model id. Write the overrides complete: keep any overrides already
 on an existing edge. Create only the models the choreo needs. Before writing, check that the
 🤖 AI Model type `2df64634-6fef-43b9-addc-9d0780fef28a` and the model's type exist in the
-repository. If one is missing, stop and tell the user: the kit doesn't create types.
+repository; a missing one comes from the catalog (*A type is missing*).
 
 Then attach the model like any other: a 💬 Language Model to the scenario or persona, the TTS model
 to a persona as its voice. The voice goes on that persona edge as `voiceId`

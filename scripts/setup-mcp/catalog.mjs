@@ -67,11 +67,12 @@ export const SERVERS = [
       'X-LeanScope-Key-TypeSafe': key('typesafe'),
     },
   },
+  { name: 'leanscope-catalog', path: '/mcp/catalog', headers: { Authorization: bearer } },
 ];
 
 /**
  * A repository's own server (`--repository-path-name <repositoryPathName> --repository <id>`): ONE server, the MCP root channel
- * bound to that repository (`/mcp/<id>`), which serves admin, graphql-v2 and agents together. No
+ * bound to that repository (`/mcp/<id>`), which serves admin, graphql-v2, agents and catalog together. No
  * tool then takes a repositoryId, and a token for another repository is refused.
  *
  * It follows the convention of the MCP installation instructions in LeanScope classic, so an entry
@@ -163,7 +164,7 @@ export function repositoryTokenSecret({ repositoryId }) {
   };
 }
 
-/** The servers a setup writes: the default three, or the one repository server with `--repository-path-name`. */
+/** The servers a setup writes: the generic four, or the one repository server with `--repository-path-name`. */
 export const serversFor = (options = {}) =>
   options.repositoryPathName ? [repositoryServer(options)] : SERVERS;
 

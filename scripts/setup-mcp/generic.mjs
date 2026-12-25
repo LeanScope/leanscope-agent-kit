@@ -1,6 +1,5 @@
-// The generic servers (`leanscope-admin`, `leanscope-graphql`, `leanscope-agents`, one token for
-// every repository) next to a repository's own server. `--connect` warns when a client's file still
-// registers them; `--remove-generic` takes exactly those three out of it, and nothing else:
+// The generic servers (`SERVERS` in catalog.mjs, one token for every repository) next to a repository's own server. `--connect` warns when a client's file still
+// registers them; `--remove-generic` takes exactly those out of it, and nothing else:
 // repository servers, other servers and other keys stay. In VS Code, an input goes only when no
 // server left in the file still uses it (the LLM key inputs are shared with repository servers).
 

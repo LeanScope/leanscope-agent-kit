@@ -43,9 +43,11 @@ changing it: skill `review-a-choreo`.
    confirm it with the user before writing.
 2. **Read before you write.** `get_server_instructions` once → `search_schema` → inspect fields →
    `query_graphql`. Never assume a field exists; a deprecated hit names its `replacement`, follow it. Check the platform types you need exist in this repository (query them by `_guid`, see
-   `data-model.md`). Look for resources the repository already has — a Config, a language model, a
+   `data-model.md`). Some missing, as in every new repository: preview them from the catalog, ask the
+   user, distribute (*A type is missing* there). Look for resources the repository already has — a Config, a language model, a
    theme, personas — and reuse them instead of creating new ones. Gemini wanted and none there?
-   See *Gemini (Google) models* in `data-model.md`.
+   See *Gemini (Google) models* in `data-model.md`. A persona needs a voice or a portrait? See *Voices
+   and portraits* there.
 3. **Choose your own `_guid`s** (UUIDs) for everything you create, and keep them in your notes, so a
    retry updates the same rows instead of duplicating them.
 4. **Write in dependency order**, one mutation each, previewing every one first:
@@ -63,6 +65,7 @@ changing it: skill `review-a-choreo`.
   replaces the stored one completely.
 - Attach without a predicate, or with `IS`. Attachments are `REFERENCES`; `IS` declares a kind.
 - Attach a facet or worker to a step that has a need — it belongs on the need.
+- Create a platform type by hand, or distribute from the catalog before the user agreed.
 - Delete anything the user did not ask you to delete. Deleting is `{ _guid, action: "DELETE" }`,
   relationships first.
 
