@@ -15,6 +15,7 @@ there stay in step. Verified 2026-12-24 against agent server 0.216.
 | Call a resource "equipment" | Say "resource"; only a write uses the input key `equipments` | It is the old wire name, kept only as that input key (write rule 12) |
 | Use `needingEquipment`, `prototype` or `typeRef` | A ResourceRelationship; a kind is an `IS` edge | Obsolete channels; the engine reads relationships |
 | Copy a relationship by guid into another repository | Reuse the edge that exists there, or create a new one | A second binding of the same owner, resource and predicate (write rule 13) |
+| Stop at a missing platform type, or create it by hand | Distribute it from the catalog, after the user agreed (`data-model.md`, *A type is missing*) | Types keep the same guid and parameters in every repository; only a distribution preserves them |
 | Add a parameter to a platform type for one choreo | Native fields, an existing keyword plus a variable, or a concrete resource | Shared types serve every choreo (write rule 15) |
 
 ## Edges and predicates

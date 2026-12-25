@@ -122,6 +122,11 @@ export const SERVER_GUIDS = {
 
 /** Guids the kit itself defines or verified only in a live repository (not in server source). */
 export const KIT_GUIDS = {
+  // Resources of the public catalog the skills name (guids verified live 2026-12-25).
+  "84659069-0850-4367-a981-5565556a85f7": "Voice type",
+  "4d178826-713a-42c5-8f22-214eb2459434": "Portrait type",
+  "f79d558c-d89f-4412-a14d-149b53d1f577": "Default Theme",
+  "a3c615b2-4b39-43c8-8606-3237bb8f5604": "Default Config",
   // Published query `key` parameter: matched by key name on the server; guid verified live 2026-12-16.
   "edbbd4f4-58a5-4de3-b0a3-1bb77f237287": "Query key (verified live)",
   // Gemini model resources and their IS edges: fixed guids the kit hands out (data-model.md).

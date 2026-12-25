@@ -83,7 +83,7 @@ LeanScope gives it) and its id. Not for Claude Code yet (see
 [One server per repository](#one-server-per-repository)).
 
 If your client's file still has the generic servers from an earlier setup, `--connect` says so;
-`--remove-generic --clients <client>` takes out just those three (`--dry-run` previews it).
+`--remove-generic --clients <client>` takes out just those (`--dry-run` previews it).
 `--remove-repository <repositoryId> --clients <client>` takes one repository's server away again,
 with the token the kit stored for it (`--keep-token` keeps the token).
 
@@ -108,7 +108,7 @@ In the **VS Code extension** these subcommands don't run: send `/plugin` on its 
 marketplace `leanscope/leanscope-agent-kit` under **Marketplaces**, and install
 `leanscope-agent-kit` from it.
 
-The plugin brings the skills and all three MCP servers, and asks for the token and keys while it
+The plugin brings the skills and all four MCP servers, and asks for the token and keys while it
 installs. To change them later: `/plugin configure leanscope-agent-kit@leanscope` (CLI); in the VS Code extension, send `/plugin` on its own → **Installed** → `leanscope-agent-kit` → **Configure**. (The shell command
 `claude plugin install` doesn't ask; configure it afterwards.)
 
@@ -254,6 +254,7 @@ Then, for example:
 ```
 your coding agent ──MCP──▶ leanscope-admin    ──▶ which repository your token names
                   ├─MCP──▶ leanscope-graphql  ──▶ your LeanScope repository   (model)
+                  ├─MCP──▶ leanscope-catalog  ──▶ LeanScope's public catalog (types, voices)
                   └─MCP──▶ leanscope-agents   ──▶ hosted agent server        (run, your keys)
                                                         │
                                                         └──HTTP──▶ your worker  (optional)

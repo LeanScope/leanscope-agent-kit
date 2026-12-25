@@ -18,11 +18,12 @@ LeanScope tool is missing or fails.
 | `skills/review-a-choreo` | check an existing choreo, report what to fix; read only |
 | `skills/style-a-choreo` | theme, look per step, app page, Config (start / transition) |
 
-Three MCP servers: `leanscope-admin` (which repository the token names), `leanscope-graphql`
-(read/write the repository) and `leanscope-agents` (run sessions). A project set up with `--connect`
+Four MCP servers: `leanscope-admin` (which repository the token names), `leanscope-graphql`
+(read/write the repository), `leanscope-agents` (run sessions) and `leanscope-catalog` (copy
+platform types from LeanScope's public catalog into the repository; find voices and portraits). A project set up with `--connect`
 (or `--repository-path-name`) has one server instead, `leanscope-<repositoryPathName>-<repositoryId>`
 (the repository's path name, group plus name, as the admin channel's `repositoryPathName` gives
-it), that offers all three. Its `## LeanScope`
+it), that offers all four. Its `## LeanScope`
 section in the project's `AGENTS.md` names it: then use only that one.
 
 Rules that always apply:

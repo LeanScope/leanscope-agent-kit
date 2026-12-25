@@ -25,7 +25,8 @@ to it.
 2. **Read what is there** (pass `repositoryId` to every `leanscope-graphql` tool unless the server is
    bound to a repository): the Theme type and its parameters, the Default Theme, the repository's
    other themes and Configs, and every theme or Config edge on the choreo, its steps and its app.
-   Reuse a theme that already fits.
+   Reuse a theme that already fits. The Theme or Config type, the Default Theme or a default Config
+   is missing? Take it from the catalog (`reference/theme-and-config.md`, *Nothing there yet*).
 
 ## Derive a theme (the usual case)
 

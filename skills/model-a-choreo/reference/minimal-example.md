@@ -3,7 +3,8 @@
 A host greets the user, asks for their name with a form, thanks them by name, and ends.
 `P`, `F`, `C`, `S1`, `S2`, `N`, `R1`, `R2` stand for UUIDs you generate.
 
-**Before**: check the Facet type `f20aa3bd-0b1a-4770-89f1-bd3b5bd0fa61` exists in the repository.
+**Before**: check the Facet type `f20aa3bd-0b1a-4770-89f1-bd3b5bd0fa61` exists in the repository; if not,
+see *A type is missing* in `data-model.md`.
 Optionally find an existing language model and Config to attach.
 
 ## Mutation 1 — persona, facet, scenario

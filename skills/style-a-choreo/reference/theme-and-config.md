@@ -14,6 +14,21 @@ Verified 2026-12-24 against agent server 0.216. Write rules: `../../model-a-chor
 Both are attached with a relationship `owner --REFERENCES--> resource`. Overrides on that attaching
 edge change values for this one use; they address parameters by `_guid`, never by key.
 
+### Nothing there yet
+
+A new repository has neither. Look by `customId: default` first: a repository's own default may have
+another guid, and then that one counts. Really none → take the catalog's, as in
+`../../model-a-choreo/reference/data-model.md`, *A type is missing* (preview, ask, distribute); the
+type comes along:
+
+| Resource | Guid |
+| --- | --- |
+| Default Theme | `f79d558c-d89f-4412-a14d-149b53d1f577` |
+| Default Config | `a3c615b2-4b39-43c8-8606-3237bb8f5604` |
+
+Your own theme then derives from the distributed Default Theme with `REFERENCES`; don't edit the
+Default Theme itself.
+
 ## Config
 
 Attach an existing Config (or create `config --IS--> 8bf480b7-…`) to the scenario — or to one step to

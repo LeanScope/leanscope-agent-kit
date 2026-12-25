@@ -12,7 +12,7 @@
 //   node scripts/setup-mcp.mjs --remove-repository <repositoryId> --clients <id> [--keep-token] [--dry-run]
 //                              (take a repository's server, and its stored token, away again)
 //   node scripts/setup-mcp.mjs --remove-generic --clients <id> [--dry-run]
-//                              (drop the generic three servers once a repository server replaces them)
+//                              (drop the generic servers once a repository server replaces them)
 //
 //   node scripts/setup-mcp.mjs --help      (print the usage, write nothing)
 //
@@ -52,7 +52,7 @@
 //              Keychain/keyring item (also the old `leanscope-token-<id>` name) and its profile
 //              line, or the Windows user variable. `--keep-token` keeps the token, e.g. when
 //              another project's server for the same repository still uses it. Honors --dry-run.
-//   --remove-generic  removes leanscope-admin, leanscope-graphql and leanscope-agents (the generic
+//   --remove-generic  removes leanscope-admin, -graphql, -agents and -catalog (the generic
 //              setup, one token for every repository) from ONE client's file, and nothing else:
 //              repository servers, other servers and their inputs stay; the file is deleted only
 //              when nothing is left. `--connect` warns when they are still there. Honors --dry-run.
@@ -248,7 +248,7 @@ if (connected && !failed) {
     console.warn(
       `\n! ${client.target(context)} still registers ${generic.join(', ')}: the generic setup, with one token ` +
         `for every repository. This project's own server replaces them, and they load next to it.${shared} ` +
-        `To remove just these three: node ${join(context.kit, 'scripts', 'setup-mcp.mjs')} --remove-generic --clients ${client.id}` +
+        `To remove just these: node ${join(context.kit, 'scripts', 'setup-mcp.mjs')} --remove-generic --clients ${client.id}` +
         `${client.id === 'copilot-cli' ? '' : ` --project ${context.project}`} (add --dry-run to preview).`,
     );
   }
@@ -289,7 +289,7 @@ What to do:
   (none of these)           the fallback: one set of servers with one token for all repositories
   --check                   diagnose the connection; changes nothing
   --remove-repository <id>  remove a repository's server and its stored token
-  --remove-generic          remove the fallback setup's three servers
+  --remove-generic          remove the fallback setup's servers
   --clean-root              remove leanscope-* servers from a workspace-root .mcp.json
   --help, -h                show this text; changes nothing
 
@@ -370,7 +370,7 @@ function removeRepository() {
   return 0;
 }
 
-/** `--remove-generic`: drop the three generic servers from one client's file. */
+/** `--remove-generic`: drop the generic servers from one client's file. */
 function removeGeneric() {
   const id = clientIds?.[0];
   if (clientIds?.length !== 1 || !CLIENTS[id] || id.startsWith('claude')) {

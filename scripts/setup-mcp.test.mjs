@@ -60,6 +60,7 @@ const envServers = (withType) => {
         'X-LeanScope-Key-TypeSafe': '${env:LEANSCOPE_TYPESAFE_API_KEY}',
       },
     },
+    'leanscope-catalog': { ...type, url: `${HOST}/mcp/catalog`, headers: { Authorization: auth } },
   };
 };
 
@@ -76,6 +77,10 @@ bearer_token_env_var = "LEANSCOPE_PERSONAL_TEAM_REPOS_ACCESS_TOKEN"
 url = "${HOST}/mcp/agents"
 bearer_token_env_var = "LEANSCOPE_PERSONAL_TEAM_REPOS_ACCESS_TOKEN"
 env_http_headers = { "X-LeanScope-Key-OpenAI" = "LEANSCOPE_OPENAI_API_KEY", "X-LeanScope-Key-Anthropic" = "LEANSCOPE_ANTHROPIC_API_KEY", "X-LeanScope-Key-Mistral" = "LEANSCOPE_MISTRAL_API_KEY", "X-LeanScope-Key-Google" = "LEANSCOPE_GOOGLE_API_KEY", "X-LeanScope-Key-ElevenLabs" = "LEANSCOPE_ELEVENLABS_API_KEY", "X-LeanScope-Key-TypeSafe" = "LEANSCOPE_TYPESAFE_API_KEY" }
+
+[mcp_servers.leanscope-catalog]
+url = "${HOST}/mcp/catalog"
+bearer_token_env_var = "LEANSCOPE_PERSONAL_TEAM_REPOS_ACCESS_TOKEN"
 # <<< leanscope agent-kit <<<`;
 
 // --- characterization -----------------------------------------------------------------------
@@ -501,7 +506,7 @@ test('--check probes leanscope-admin: a rejected token is named, a good one show
     assert.ok(!bad.out.includes(FAKE_TOKEN), 'the token was printed');
 
     const good = await runCheck(['--clients', 'copilot-cli', '--probe-url', accepting.url], { dir, home, env });
-    assert.match(good.out, /registers leanscope-admin, leanscope-graphql, leanscope-agents/);
+    assert.match(good.out, /registers leanscope-admin, leanscope-graphql, leanscope-agents, leanscope-catalog/);
     assert.match(good.out, /ok, the token reaches repository 12345/);
     assert.ok(!good.out.includes(FAKE_TOKEN), 'the token was printed');
   } finally {
@@ -598,8 +603,8 @@ test('the quickstart asks for the client first, never for the repository id, and
   assert.match(skill, /\*\*Never ask the user for it\.\*\*/);
   assert.doesNotMatch(skill, /ask the user for the id/i);
   assert.doesNotMatch(agents, /ask the user for the id/i);
-  // The token check is admin's, for all three servers.
-  assert.match(skill, /`get_credential_permissions` is the token check for all three servers/);
+  // The token check is admin's, for all four servers.
+  assert.match(skill, /`get_credential_permissions` is the token check for all four servers/);
   // Diagnose, then one command; tidy a root .mcp.json with the script, never by hand.
   assert.match(skill, /--check --clients <id>/);
   assert.match(skill, /--clean-root/);
@@ -855,7 +860,7 @@ test('--repository-path-name: two repositories get their own server and token va
   const other = mcpServers['leanscope-other-project-7'];
   assert.equal(other.url, `${HOST}/mcp/7`);
   assert.equal(other.headers.Authorization, 'Bearer ${LEANSCOPE_MCP_TOKEN_7}');
-  assert.equal(mcpServers['leanscope-admin'], undefined); // one server per project, not three
+  assert.equal(mcpServers['leanscope-admin'], undefined); // one server per project, not the generic four
   // The note for the project's AGENTS.md names the server, the repository and the variable.
   assert.match(a.stdout, /## LeanScope/);
   assert.match(a.stdout, /`leanscope-acme-intake-4321` \(repository 4321\)/);
@@ -1363,7 +1368,7 @@ test('a long repositoryPathName is cut at a hyphen, never in a word', async () =
   assert.equal(repositoryServerName({ repositoryPathName: `${'a'.repeat(52)}-bbb`, repositoryId: 7 }), `leanscope-${'a'.repeat(52)}-7`);
 });
 
-test('--connect warns about the generic servers; --remove-generic drops exactly those three', async (t) => {
+test('--connect warns about the generic servers; --remove-generic drops exactly those', async (t) => {
   const stub = await adminStub(withPathName([4], 'G / N'));
   t.after(stub.close);
   const home = mkdtempSync(join(tmpdir(), 'setup-mcp-home-'));
@@ -1375,7 +1380,7 @@ test('--connect warns about the generic servers; --remove-generic drops exactly 
   writeFileSync(file, JSON.stringify(config));
   const { out, status } = await runConnect(['--clients', 'copilot-cli', '--probe-url', stub.url], { home });
   assert.equal(status, 0, out);
-  assert.match(out, /still registers leanscope-admin, leanscope-graphql, leanscope-agents/);
+  assert.match(out, /still registers leanscope-admin, leanscope-graphql, leanscope-agents, leanscope-catalog/);
   assert.match(out, /shared by all your projects/);
   assert.match(out, /--remove-generic --clients copilot-cli/);
 

@@ -16,6 +16,7 @@ hosted agent server. This kit lets you, a coding agent, do these things for the 
 | let a step call their own code                       | `write-a-worker` | both                |
 | check an existing choreo without changing it         | `review-a-choreo` | `leanscope-graphql` |
 | change its theme, look per step or Config            | `style-a-choreo` | `leanscope-graphql` |
+| fill a new repository with LeanScope's types, find a voice or portrait | `model-a-choreo` | `leanscope-catalog` |
 
 Everything runs **as the user**: their LeanScope repository, their personal team-repos access
 token, their own LLM keys.
@@ -50,7 +51,7 @@ folder, not in your tool list. A server belongs to this project only if one of t
 
 `~/.copilot/mcp-config.json`, VS Code's user settings and an installed plugin are **not** in the
 project: they prove nothing, whatever the server is called (`leanscope-admin`, `-graphql`,
-`-agents` included).
+`-agents`, `-catalog` included).
 
 **None of them is true: start from scratch.** An empty folder, or a project without an `AGENTS.md`,
 is the clearest case. Don't call any LeanScope tool, not even `get_credential_permissions`: it would
@@ -136,12 +137,13 @@ by name. Never say just "the tools aren't available". No server belongs to this 
 | `leanscope-admin`   | `get_credential_permissions` returns `repositoryIds`                              |
 | `leanscope-graphql` | `search_schema` answers **and** admin accepted the token (see below)              |
 | `leanscope-agents`  | `session_start` is there                                                         |
+| `leanscope-catalog` | `catalog_get_resources` is there                                                 |
 
-**`get_credential_permissions` is the token check for all three servers.** They all send the same
+**`get_credential_permissions` is the token check for all four servers.** They all send the same
 personal team-repos access token. `search_schema` answers even when that token is wrong, so on its
 own it proves only that `leanscope-graphql` is reachable, not that it can read the repository. If
 admin says the token is rejected (401/403, "LeanScope did not accept the token"), say so **once
-for all three servers**: "the token is missing or rejected". Then go to step 2. Don't ask for a
+for all four servers**: "the token is missing or rejected". Then go to step 2. Don't ask for a
 repository id, because a repository needs a token graphql accepts.
 
 Each server is in one of three states. Tell the user which one, because the fixes differ:
@@ -170,7 +172,7 @@ Each server is in one of three states. Tell the user which one, because the fixe
   - **the literal text `${input:…}` or `${…}` in an error, or "unsupported" next to the server**:
     the client can't resolve that reference. You are in a session that doesn't prompt: recheck
     step 0.
-  - **"Unknown MCP channel … Configured channels: default"** (often for all three servers at
+  - **"Unknown MCP channel … Configured channels: default"** (often for all four servers at
     once): the server is reachable, but the host it points at doesn't serve the kit's channels.
     Almost always an outdated configuration: an old plugin install or an old setup still pointing
     at another host. Update the plugin and rerun the setup. In VS Code, also check whether the
@@ -180,7 +182,10 @@ Each server is in one of three states. Tell the user which one, because the fixe
   - **network error / timeout**: the host isn't reachable from here.
 
 `leanscope-graphql` with an accepted token is enough to read and model a choreo.
-`leanscope-agents` is needed only to run one.
+`leanscope-agents` is needed only to run one, `leanscope-catalog` only when the repository lacks a
+platform type (every new one does) or a persona needs a voice or portrait. Only `leanscope-catalog` is
+missing: the setup is from before kit 0.12.0. Run it again for this client, or update the plugin in
+Claude Code. A repository server has the catalog tools itself.
 
 **Until the token is accepted, don't start the user's actual task.** Don't ask what the choreo
 should do, who it is for, or anything else about it: that is wasted effort while nothing can be
@@ -203,7 +208,7 @@ node <kit>/scripts/setup-mcp.mjs --check --clients <id>
 (`<kit>` is two folders up from this `SKILL.md`. Without a copy of the kit:
 `npx -y github:leanscope/leanscope-agent-kit --check --clients <id>`.)
 
-It reports: whether the client's file registers the three servers, whether each variable is set in
+It reports: whether the client's file registers the four servers, whether each variable is set in
 this shell and exported in a shell profile (yes/no, the name only), and what `leanscope-admin` says
 to that token (ok and the repository, rejected, channel missing, no connection). Then it lists the
 next steps as commands. **Relay its findings in one or two sentences and pass on its `Next:` steps
@@ -281,7 +286,7 @@ repositoryPathName and repositoryId are all that identifies it. It never prints 
   offer the `## LeanScope` section it printed for the project's `AGENTS.md` (*One server per
   repository*). For Copilot, say why it matters: its config is shared by every project, so without
   the note the next session can't tell that this server is this project's, and starts from scratch. If it warns that the file **still registers the generic servers**
-  (`leanscope-admin`, `-graphql`, `-agents`), say so and offer to remove them. Run the
+  (`leanscope-admin`, `-graphql`, `-agents`, `-catalog`), say so and offer to remove them. Run the
   `--remove-generic` command it prints only once the user agrees, with `--dry-run` first. In the
   Copilot config (`~/.copilot/mcp-config.json`, shared by every project) ask first whether another
   project still uses them.
@@ -310,7 +315,7 @@ node <kit>/scripts/setup-mcp.mjs --clients <id>
 
 It writes references to the secrets, never a secret, and keeps every other server in the file.
 Tell the user which file it wrote, and relay its `!` warnings. Once the token is accepted, offer a
-`## LeanScope` note here too, with the three servers and `(repository <id>)`.
+`## LeanScope` note here too, with the four servers and `(repository <id>)`.
 
 For Claude Code, `claude-code` enables the kit's plugin, which brings the servers. Claude Code offers
 the install on the next session start (you can't run `/plugin` yourself), asks for the secrets and
@@ -339,7 +344,7 @@ Rules for the configuration:
   Use exactly the ones under *Secrets* below (from `.env.example`). The script warns about any
   other name.
 
-**Servers listed twice in VS Code, or "Unknown MCP channel" for all three:** either two files
+**Servers listed twice in VS Code, or "Unknown MCP channel" for all four:** either two files
 register them (the setup script names both; keep the one for the user's session type), or an old
 copy of the kit's VS Code plugin still brings its own `leanscope-*` servers: 0.1.x, or the 0.3.1
 build that shipped a root `mcp.json` by mistake. VS Code doesn't update plugins on its own. Tell
